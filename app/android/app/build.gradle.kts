@@ -48,7 +48,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.atrium"
+        applicationId = "com.koinupapi.atrium.enhanced"
         // local_auth + flutter_secure_storage need API 23+ (BiometricPrompt,
         // EncryptedSharedPreferences). Floor at 23 regardless of Flutter's
         // default.
@@ -61,7 +61,7 @@ android {
         val appNameProp = if (project.hasProperty("appName")) {
             project.property("appName") as String
         } else {
-            "Atrium"
+            "Atrium Enhanced"
         }
         manifestPlaceholders["appName"] = appNameProp
     }
