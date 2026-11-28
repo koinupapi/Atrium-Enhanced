@@ -49,6 +49,8 @@ jobs:
           flutter pub get --enforce-lockfile
       - name: Generate sources
         run: dart run tool/build_all.dart
+      - name: Validate source before publishing
+        uses: ./.github/actions/validate-ae
       # Build 19 passed installation and channel discovery; next release tests in-app installation.
       - name: Build signed universal APK
         working-directory: app
