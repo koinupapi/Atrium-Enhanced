@@ -11,14 +11,14 @@ class BinderyDiscoveryResult {
   }
   final BinderyCollection kind;
   final Map<String, dynamic> data;
-  String get foreignId => _string(kind == BinderyCollection.author
+  String get foreignId => kind == BinderyCollection.series ? _string('foreignId') : _string(kind == BinderyCollection.author
       ? 'foreignAuthorId' : 'foreignBookId');
   String get title => _string(kind == BinderyCollection.author
       ? 'authorName' : 'title');
   String get image => _string('imageUrl');
   String get _libraryKey => kind == BinderyCollection.author
       ? 'libraryAuthorId' : 'libraryBookId';
-  int? get libraryId => data[_libraryKey] is int ? data[_libraryKey] as int : null;
+  int? get libraryId => kind == BinderyCollection.series ? null : data[_libraryKey] is int ? data[_libraryKey] as int : null;
   String _string(String key) => data[key] is String ? data[key] as String : '';
   Map<String, dynamic> authorRequest({
     required bool searchOnAdd,
@@ -65,9 +65,8 @@ class BinderyDiscoveryApi {
   BinderyDiscoveryApi(this.dio);
   final Dio dio;
   Future<List<BinderyDiscoveryResult>> search(BinderyCollection kind, String term) async {
-    if (kind == BinderyCollection.series) throw ArgumentError('Series uses a separate API');
     if (term.trim().isEmpty) return [];
-    final response = await dio.get<dynamic>('api/v1/search/${kind.name}',
+    final response = await dio.get<dynamic>(kind == BinderyCollection.series ? 'api/v1/series/hardcover/search' : 'api/v1/search/${kind.name}',
       queryParameters: {'term': term.trim()});
     final rows = response.data;
     if (rows is! List) throw const FormatException('Invalid metadata response');
@@ -75,6 +74,13 @@ class BinderyDiscoveryApi {
       if (row is! Map) throw const FormatException('Invalid metadata row');
       return BinderyDiscoveryResult(kind, Map<String, dynamic>.from(row));
     }).toList();
+  }
+  Future<BinderyItem> addSeries(BinderyDiscoveryResult result) async {
+    if (result.kind != BinderyCollection.series) throw ArgumentError('Not a series');
+    final response = await dio.post<dynamic>('api/v1/series', data: {
+      'hardcover': {for (final key in ['foreignId', 'providerId', 'slug', 'title', 'authorName', 'bookCount']) if (result.data.containsKey(key)) key: result.data[key]},
+    });
+    return BinderyItem(BinderyCollection.series, Map<String, dynamic>.from(response.data as Map));
   }
   Future<String?> setting(String key) async {
     final response = await dio.get<dynamic>('api/v1/setting/$key');

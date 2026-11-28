@@ -23,6 +23,7 @@ class _BinderyHomeState extends State<BinderyHome> {
   int _selected = 0;
   BinderyCollection _discoverKind = BinderyCollection.author;
   int _discoverGeneration = 0;
+  int _libraryRevision = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -33,11 +34,11 @@ class _BinderyHomeState extends State<BinderyHome> {
           selectedIcon: Icon(Icons.library_books),
           label: 'Library',
         ),
-        body: BinderyLibraryScreen(key: ValueKey(widget.instance.id), instance: widget.instance, onDrawer: () => _scaffold.currentState?.openDrawer(), onAdd: (kind) => setState(() { _discoverKind = kind; _discoverGeneration++; _selected = 1; })),
+        body: BinderyLibraryScreen(key: ValueKey(widget.instance.id), instance: widget.instance, revision: _libraryRevision, onDrawer: () => _scaffold.currentState?.openDrawer(), onAdd: (kind) => setState(() { _discoverKind = kind; _discoverGeneration++; _selected = 1; })),
       ),
       (
         navigation: const NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Discover'),
-        body: BinderyDiscoveryScreen(key: ValueKey(_discoverGeneration), instance: widget.instance, initialKind: _discoverKind),
+        body: BinderyDiscoveryScreen(key: ValueKey(_discoverGeneration), instance: widget.instance, initialKind: _discoverKind, onAdded: () => setState(() => _libraryRevision++)),
       ),
     ];
     return PopScope<Object?>(

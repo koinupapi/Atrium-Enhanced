@@ -8,9 +8,10 @@ import '../bindery/library_api.dart';
 import 'bindery_library_screen.dart';
 
 class BinderyDiscoveryScreen extends ConsumerStatefulWidget {
-  const BinderyDiscoveryScreen({required this.instance, this.initialKind = BinderyCollection.author, super.key});
+  const BinderyDiscoveryScreen({required this.instance, this.initialKind = BinderyCollection.author, this.onAdded, super.key});
   final Instance instance;
   final BinderyCollection initialKind;
+  final VoidCallback? onAdded;
   @override
   ConsumerState<BinderyDiscoveryScreen> createState() => _BinderyDiscoveryScreenState();
 }
@@ -56,6 +57,7 @@ class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen>
     final added = await showDialog<bool>(context: context, builder: (_) =>
       _AddDialog(api: api, result: result));
     if (added == true && mounted) {
+      widget.onAdded?.call();
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to library. Server processing may continue.')));
       await _search();
     }
@@ -68,6 +70,7 @@ class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen>
         segments: const [
           ButtonSegment(value: BinderyCollection.author, label: Text('Authors')),
           ButtonSegment(value: BinderyCollection.book, label: Text('Books')),
+          ButtonSegment(value: BinderyCollection.series, label: Text('Series')),
         ],
         selected: {_kind}, onSelectionChanged: (values) {
           ++_generation;
@@ -107,7 +110,9 @@ class _AddDialogState extends State<_AddDialog> {
   Future<void> _add() async {
     setState(() { _busy = true; _error = null; });
     try {
-      if (widget.result.kind == BinderyCollection.author) {
+      if (widget.result.kind == BinderyCollection.series) {
+        await widget.api.addSeries(widget.result);
+      } else if (widget.result.kind == BinderyCollection.author) {
         await widget.api.addAuthor(widget.result.authorRequest(searchOnAdd: _searchOnAdd,
           mediaType: _format.isEmpty ? null : _format,
           monitorMode: _monitor.isEmpty ? null : _monitor,
@@ -137,13 +142,14 @@ class _AddDialogState extends State<_AddDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text('Add ${widget.result.title}'),
     content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      _choice('Format', _format, {'': 'Server default', 'ebook': 'Ebook', 'audiobook': 'Audiobook', 'both': 'Both'}, (v) => _format = v),
+      if (widget.result.kind == BinderyCollection.series) const Text('Create a Hardcover-linked series. Books are not added automatically.'),
+      if (widget.result.kind != BinderyCollection.series) _choice('Format', _format, {'': 'Server default', 'ebook': 'Ebook', 'audiobook': 'Audiobook', 'both': 'Both'}, (v) => _format = v),
       if (widget.result.kind == BinderyCollection.author) ...[
         _choice('Monitor existing books', _monitor, {'': 'Server default', 'all': 'All', 'future': 'Future', 'latest': 'Latest', 'none': 'None'}, (v) => _monitor = v),
         _choice('Newly discovered books', _newItems, {'': 'Server default', 'all': 'Follow monitor mode', 'none': 'Do not add'}, (v) => _newItems = v),
         const Text('Adding an author starts a catalogue sync. Server defaults may monitor many books.'),
       ],
-      CheckboxListTile(value: _searchOnAdd, onChanged: _busy ? null : (v) => setState(() => _searchOnAdd = v ?? false), title: const Text('Search on add')),
+      if (widget.result.kind != BinderyCollection.series) CheckboxListTile(value: _searchOnAdd, onChanged: _busy ? null : (v) => setState(() => _searchOnAdd = v ?? false), title: const Text('Search on add')),
       if (_error != null) Text(_error!),
       if (_busy) const LinearProgressIndicator(),
     ])),

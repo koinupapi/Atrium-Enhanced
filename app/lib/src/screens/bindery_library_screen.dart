@@ -35,10 +35,11 @@ class _Cover extends ConsumerWidget {
 }
 
 class BinderyLibraryScreen extends ConsumerStatefulWidget {
-  const BinderyLibraryScreen({required this.instance, this.onAdd, this.onDrawer, super.key});
+  const BinderyLibraryScreen({required this.instance, this.onAdd, this.onDrawer, this.revision = 0, super.key});
   final Instance instance;
   final ValueChanged<BinderyCollection>? onAdd;
   final VoidCallback? onDrawer;
+  final int revision;
   @override
   ConsumerState<BinderyLibraryScreen> createState() => _BinderyLibraryScreenState();
 }
@@ -58,6 +59,11 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
   void initState() {
     super.initState();
     Future.microtask(() { if (mounted) _load(reset: true); });
+  }
+  @override
+  void didUpdateWidget(covariant BinderyLibraryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) Future.microtask(() { if (mounted) _load(reset: true); });
   }
   @override
   void dispose() {
@@ -122,10 +128,10 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
           IconButton(tooltip: 'Server status', icon: const Icon(Icons.info_outline), onPressed: () => showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (_) => SizedBox(height: 220, child: BinderyFoundationScreen(instance: widget.instance)))),
         ],
       ),
-      floatingActionButton: _kind == BinderyCollection.series ? null : Column(
+      floatingActionButton: Column(
         mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          FloatingActionButton.small(heroTag: 'bindery_filters', tooltip: 'Filters',
+          if (_kind != BinderyCollection.series) FloatingActionButton.small(heroTag: 'bindery_filters', tooltip: 'Filters',
             backgroundColor: theme.colorScheme.secondaryContainer,
             foregroundColor: theme.colorScheme.onSecondaryContainer,
             onPressed: () => showModalBottomSheet<void>(context: context, showDragHandle: true, useRootNavigator: true,
@@ -143,7 +149,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
           FloatingActionButton.extended(heroTag: 'bindery_add', shape: const StadiumBorder(),
             backgroundColor: theme.colorScheme.primaryContainer, foregroundColor: theme.colorScheme.onPrimaryContainer,
             onPressed: () => widget.onAdd?.call(_kind), icon: const Icon(Icons.add),
-            label: Text(_kind == BinderyCollection.author ? 'Add Author' : 'Add Book')),
+            label: Text(_kind == BinderyCollection.author ? 'Add Author' : _kind == BinderyCollection.book ? 'Add Book' : 'Add Series')),
         ],
       ),
       body: Column(children: [
