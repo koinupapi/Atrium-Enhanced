@@ -134,7 +134,50 @@ class _AddDialogState extends State<_AddDialog> {
   String _format = '', _monitor = '', _newItems = '';
   bool _searchOnAdd = false, _busy = false;
   String? _error;
+  bool _loadingOptions = false, _optionsFailed = false;
+  final _latest = TextEditingController(text: '1');
+  final Map<String, Map<String, String>> _options = {};
+  final Map<String, String> _selected = {};
+  @override
+  void initState() {
+    super.initState();
+    if (widget.result.kind == BinderyCollection.author) _loadOptions();
+  }
+  @override
+  void dispose() {
+    _latest.dispose();
+    super.dispose();
+  }
+  Future<void> _loadOptions() async {
+    setState(() { _loadingOptions = true; _optionsFailed = false; });
+    try {
+      final resources = ['metadataprofile', 'qualityprofile', 'rootfolder'];
+      final lists = await Future.wait(resources.map(widget.api.profiles));
+      if (!mounted) return;
+      setState(() {
+        for (var i = 0; i < resources.length; i++) {
+          _options[resources[i]] = {
+            '': 'Server default',
+            if (resources[i] == 'qualityprofile') 'none': 'None',
+            for (final row in lists[i])
+              if (row['id'] is int) row['id'].toString(): (row['name'] ?? row['path'] ?? row['id']).toString(),
+          };
+        }
+        _loadingOptions = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() { _loadingOptions = false; _optionsFailed = true; });
+    }
+  }
+  int? _id(String key) => int.tryParse(_selected[key] ?? '');
+  Widget _profile(String label, String key, String resource) =>
+    _choice(label, _selected[key] ?? '', _options[resource] ?? {'': 'Server default'}, (v) => _selected[key] = v);
+
   Future<void> _add() async {
+    if (_monitor == 'latest' && (int.tryParse(_latest.text) ?? 0) < 1) {
+      setState(() => _error = 'Enter a positive number of books.');
+      return;
+    }
     setState(() { _busy = true; _error = null; });
     try {
       if (widget.result.kind == BinderyCollection.series) {
@@ -143,7 +186,11 @@ class _AddDialogState extends State<_AddDialog> {
         await widget.api.addAuthor(widget.result.authorRequest(searchOnAdd: _searchOnAdd,
           mediaType: _format.isEmpty ? null : _format,
           monitorMode: _monitor.isEmpty ? null : _monitor,
-          monitorNewItems: _newItems.isEmpty ? null : _newItems));
+          monitorNewItems: _newItems.isEmpty ? null : _newItems,
+          monitorLatestCount: _monitor == 'latest' ? int.tryParse(_latest.text) : null,
+          metadataProfileId: _id('metadata'), rootFolderId: _id('root'),
+          audiobookRootFolderId: _format == 'ebook' ? null : _id('audioRoot'),
+          qualityProfileId: _id('quality'), qualityProfileChanged: (_selected['quality'] ?? '').isNotEmpty));
       } else {
         await widget.api.addBook(widget.result, mediaType: _format, searchOnAdd: _searchOnAdd);
       }
@@ -162,7 +209,7 @@ class _AddDialogState extends State<_AddDialog> {
     }
   }
   Widget _choice(String label, String value, Map<String, String> options, ValueChanged<String> change) =>
-    DropdownButtonFormField<String>(initialValue: value, decoration: InputDecoration(labelText: label),
+    DropdownButtonFormField<String>(isExpanded: true, initialValue: value, decoration: InputDecoration(labelText: label),
       items: options.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
       onChanged: _busy ? null : (v) { if (v != null) setState(() => change(v)); });
   @override
@@ -174,6 +221,15 @@ class _AddDialogState extends State<_AddDialog> {
       if (widget.result.kind == BinderyCollection.author) ...[
         _choice('Monitor existing books', _monitor, {'': 'Server default', 'all': 'All', 'future': 'Future', 'latest': 'Latest', 'none': 'None'}, (v) => _monitor = v),
         _choice('Newly discovered books', _newItems, {'': 'Server default', 'all': 'Follow monitor mode', 'none': 'Do not add'}, (v) => _newItems = v),
+        if (_monitor == 'latest') TextField(controller: _latest, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Latest book count')),
+        if (_loadingOptions) const LinearProgressIndicator(),
+        if (_optionsFailed) TextButton(onPressed: _loadOptions, child: const Text('Profile options unavailable. Retry')),
+        if (!_loadingOptions && !_optionsFailed) ...[
+          _profile('Metadata profile', 'metadata', 'metadataprofile'),
+          _profile('Quality profile', 'quality', 'qualityprofile'),
+          _profile('Root folder', 'root', 'rootfolder'),
+          if (_format != 'ebook') _profile('Audiobook root folder', 'audioRoot', 'rootfolder'),
+        ],
         const Text('Adding an author starts a catalogue sync. Server defaults may monitor many books.'),
       ],
       if (widget.result.kind != BinderyCollection.series) CheckboxListTile(value: _searchOnAdd, onChanged: _busy ? null : (v) => setState(() => _searchOnAdd = v ?? false), title: const Text('Search on add')),
@@ -182,6 +238,6 @@ class _AddDialogState extends State<_AddDialog> {
     ])),
     actions: [
       TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-      FilledButton(onPressed: _busy ? null : _add, child: const Text('Add')),
+      FilledButton(onPressed: _busy || _loadingOptions ? null : _add, child: const Text('Add')),
     ]);
 }
