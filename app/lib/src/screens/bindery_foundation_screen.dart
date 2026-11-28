@@ -37,7 +37,7 @@ class BinderyFoundationScreen extends ConsumerWidget {
             subtitle: version.when(
               data: (value) => Text('Connected • Version $value'),
               loading: () => const Text('Connecting…'),
-              error: (_, _) => const Text('Unable to read server status'),
+              error: (_, __) => const Text('Unable to read server status'),
             ),
             trailing: IconButton(
               tooltip: 'Refresh server status',
