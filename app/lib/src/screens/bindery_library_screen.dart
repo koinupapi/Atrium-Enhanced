@@ -145,9 +145,6 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
           ],
         ))),
       ]);
-          },
-        ))),
-      ]);
   }
 }
 
