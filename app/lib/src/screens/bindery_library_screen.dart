@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:core_models/core_models.dart';
+import 'package:core_ui/core_ui.dart';
 import 'package:core_networking/core_networking.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -139,7 +140,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
             SliverToBoxAdapter(child: Column(children: [
               if (_busy) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
               if (_failed) Center(child: TextButton(onPressed: () => _load(reset: _items.isEmpty), child: const Text('Unable to load library. Retry'))),
-              if (!_busy && !_failed && _items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No results'))),
+              if (!_busy && !_failed && _items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: EmptyView(icon: Icons.menu_book_outlined, title: 'No results', message: 'Try adjusting your search or filters.')),
               if (!_busy && !_failed && _more) Center(child: TextButton(onPressed: _load, child: const Text('Load more'))),
             ])),
           ],
@@ -202,9 +203,19 @@ class _DetailScreen extends ConsumerWidget {
     ]), body: detail.when(
       skipLoadingOnRefresh: false,
       data: (value) => ListView(padding: const EdgeInsets.all(16), children: [
-        if (value.image.isNotEmpty) Center(child: _Cover(instance, value, width: 120)),
-        Text(value.title, style: Theme.of(context).textTheme.headlineSmall),
-        Text(value.subtitle),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: _Cover(instance, value, width: 104)),
+          const SizedBox(width: 16),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(value.title, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 8),
+            Text(value.subtitle, style: Theme.of(context).textTheme.bodyMedium),
+          ])),
+        ]),
+        const SizedBox(height: 16),
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Details', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
         if (value.data['monitored'] is bool) Text(value.data['monitored'] == true ? 'Monitored' : 'Unmonitored'),
         if (value.field('releaseDate').isNotEmpty) Text('Released: ${value.field('releaseDate').split('T').first}'),
         if (value.field('language').isNotEmpty) Text('Language: ${value.field('language')}'),
@@ -213,7 +224,14 @@ class _DetailScreen extends ConsumerWidget {
           Text('Ebook: ${value.field('ebookFilePath').isNotEmpty ? 'Available' : 'No tracked ebook path'}'),
           Text('Audiobook: ${value.field('audiobookFilePath').isNotEmpty ? 'Available' : 'No tracked audiobook path'}'),
         ],
-        if (value.description.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(value.description)),
+        ]))),
+        if (value.description.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text('Description', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text(value.description),
+        ],
+        const SizedBox(height: 16),
         if (value.kind != BinderyCollection.book) ...[
           Text('Books', style: Theme.of(context).textTheme.titleLarge),
           if (value.books.isEmpty) const Text('No linked books'),
