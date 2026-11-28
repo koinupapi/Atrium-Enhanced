@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce/hive.dart';
@@ -50,6 +51,7 @@ String? extractWhatsNew(String body) {
 /// fetches on construction; [build] only reads the persisted last result.
 class UpdateChecker extends Notifier<UpdateCheckState> {
   Box<String> get _box => ref.read(settingsBoxProvider);
+  String get cacheKey => 'enhanced.release.$branch';
   String get branch => _box.get('enhanced.branch') ?? 'rmg';
   EnhancedRelease? release;
   int? installed;
@@ -57,13 +59,31 @@ class UpdateChecker extends Notifier<UpdateCheckState> {
   EnhancedReleaseRepository get repository => EnhancedReleaseRepository(ref.read(githubDioProvider));
 
   @override
-  UpdateCheckState build() => const UpdateCheckState();
+  UpdateCheckState build() {
+    final raw = _box.get(cacheKey);
+    if (raw == null) return const UpdateCheckState();
+    try {
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final latest = EnhancedRelease.parse(data['release'] as Map<String, dynamic>);
+      if (latest == null || latest.branch != branch) return const UpdateCheckState();
+      release = latest;
+      // A fresh check reads Android's actual version before offering installation.
+      return UpdateCheckState(latestVersion: latest.build.toString(),
+        releaseUrl: latest.page, latestNotes: latest.notes,
+        latestDate: latest.date.split('T').first, newerBuild: false,
+        checkedAt: DateTime.tryParse(data['checkedAt'] as String));
+    } catch (_) {
+      return const UpdateCheckState();
+    }
+  }
 
   Future<List<String>> branches() => repository.branches();
 
   Future<void> selectBranch(String value) async {
     if (!EnhancedRelease.allowedBranch(value)) return;
     await _box.put('enhanced.branch', value);
+    release = null;
+    state = const UpdateCheckState();
     await check();
   }
 
@@ -77,6 +97,19 @@ class UpdateChecker extends Notifier<UpdateCheckState> {
       diagnostic = latest == null ? 'No APK releases for $branch.' :
           'Latest release for $branch: build ${latest.build}. Installed: $installed.';
       final newer = latest != null && latest.build > installed!;
+      if (latest == null) {
+        await _box.delete(cacheKey);
+      } else {
+        await _box.put(cacheKey, jsonEncode({
+          'checkedAt': DateTime.now().toIso8601String(),
+          'release': {
+            'tag_name': 'enhanced-${latest.build}', 'body': latest.notes,
+            'html_url': latest.page, 'published_at': latest.date,
+            'assets': [{'name': 'Atrium-Enhanced-${latest.build}.apk',
+              'browser_download_url': latest.url, 'digest': latest.digest, 'size': latest.size}]
+          }
+        }));
+      }
       state = UpdateCheckState(
         status: newer ? UpdateStatus.updateAvailable : UpdateStatus.upToDate,
         latestVersion: latest?.build.toString(),
