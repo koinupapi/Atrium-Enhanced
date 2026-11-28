@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[validate updater]')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && !github.event.created && !github.event.deleted && !contains(github.event.head_commit.message, '[build apk]') && contains(github.event.head_commit.message, '[validate updater]'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -22,7 +22,6 @@ jobs:
       - run: flutter pub get --enforce-lockfile
         working-directory: app
       - run: dart run tool/build_all.dart
-      - run: dart analyze lib/src/update_check
-        working-directory: app
-      - run: flutter test test/update_check
-        working-directory: app
+      - uses: ./.github/actions/validate-ae
+        with:
+          suite: updater
