@@ -35,14 +35,22 @@ class BinderyFoundationScreen extends ConsumerWidget {
             leading: const Icon(Icons.menu_book_outlined),
             title: const Text('Bindery server'),
             subtitle: version.when(
+              skipLoadingOnRefresh: false,
               data: (value) => Text('Connected • Version $value'),
               loading: () => const Text('Connecting…'),
               error: (_, __) => const Text('Unable to read server status'),
             ),
             trailing: IconButton(
               tooltip: 'Refresh server status',
-              icon: const Icon(Icons.refresh),
-              onPressed: () => ref.invalidate(binderyVersionProvider(instance)),
+              icon: version.isLoading
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh),
+              onPressed: version.isLoading
+                  ? null
+                  : () => ref.invalidate(binderyVersionProvider(instance)),
             ),
           ),
         ),
