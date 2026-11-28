@@ -73,11 +73,11 @@ class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen>
         builder: (_) => BinderyDetailScreen(instance: widget.instance, item: item)));
       return;
     }
-    final added = await showDialog<bool>(context: context, builder: (_) =>
+    final added = await showDialog<String>(context: context, barrierDismissible: false, builder: (_) =>
       _AddDialog(api: api, result: result));
-    if (added == true && mounted) {
+    if (added != null && mounted) {
       widget.onAdded?.call();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to library. Server processing may continue.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(added)));
       await _search();
     }
   }
@@ -204,7 +204,7 @@ class _AddDialogState extends State<_AddDialog> {
       } else {
         await widget.api.addBook(widget.result, mediaType: _format, searchOnAdd: _searchOnAdd);
       }
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) Navigator.of(context).pop('Added to library. Server processing may continue.');
     } on DioException catch (error) {
       if (!mounted) return;
       final data = error.response?.data;
@@ -227,7 +227,7 @@ class _AddDialogState extends State<_AddDialog> {
       items: options.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
       onChanged: _busy ? null : (v) { if (v != null) setState(() => change(v)); });
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => PopScope(canPop: !_busy, child: AlertDialog(
     title: Text('Add ${widget.result.title}'),
     content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       if (widget.result.kind == BinderyCollection.series) const Text('Create a Hardcover-linked series. Books are not added automatically.'),
@@ -251,7 +251,7 @@ class _AddDialogState extends State<_AddDialog> {
       if (_busy) const LinearProgressIndicator(),
     ])),
     actions: [
-      TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+      TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
       FilledButton(onPressed: _busy || _loadingOptions ? null : _add, child: const Text('Add')),
-    ]);
+    ]));
 }
