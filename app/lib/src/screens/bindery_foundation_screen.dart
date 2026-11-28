@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../service_icon.dart';
+import 'bindery_library_screen.dart';
 
 final binderyVersionProvider =
     FutureProvider.autoDispose.family<String, Instance>((ref, instance) async {
@@ -56,10 +57,14 @@ class BinderyFoundationScreen extends ConsumerWidget {
             ),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.all(16),
-          child: Text('Library browsing and management are coming in later beta updates.'),
-        ),
+        Card(child: ListTile(
+          leading: const Icon(Icons.library_books_outlined),
+          title: const Text('Library'),
+          subtitle: const Text('Authors, books and series'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => BinderyLibraryScreen(instance: instance))),
+        )),
       ],
     );
   }
