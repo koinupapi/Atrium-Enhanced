@@ -1,7 +1,37 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/src/bindery/library_api.dart';
 
 void main() {
+  test('list sends pagination and supported filters to configured server', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://bindery.example/base/', headers: {'X-Api-Key': 'test-key'}));
+    addTearDown(() => dio.close());
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      expect(options.uri.path, '/base/api/v1/book');
+      expect(options.headers['X-Api-Key'], 'test-key');
+      expect(options.queryParameters, {'limit': 40, 'offset': 40, 'search': 'test', 'status': 'wanted', 'mediaType': 'ebook', 'monitored': 'true'});
+      handler.resolve(Response(requestOptions: options, data: {'items': [], 'total': 40, 'offset': 40, 'limit': 40}, statusCode: 200));
+    }));
+    final page = await BinderyLibraryApi(dio).list(BinderyCollection.book, offset: 40, search: 'test', status: 'wanted', mediaType: 'ebook', monitored: 'true');
+    expect(page.hasMore, isFalse);
+  });
+  test('cover request stays on configured server and disables redirects', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://bindery.example/base/', headers: {'X-Api-Key': 'test-key'}));
+    addTearDown(() => dio.close());
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      expect(options.uri.host, 'bindery.example');
+      expect(options.uri.path, '/base/api/v1/images');
+      expect(options.queryParameters['url'], 'https://external.example/cover.jpg');
+      expect(options.followRedirects, isFalse);
+      expect(options.headers['X-Api-Key'], 'test-key');
+      handler.resolve(Response<List<int>>(requestOptions: options, data: [1, 2, 3], statusCode: 200));
+    }));
+    expect(await BinderyLibraryApi(dio).cover('https://external.example/cover.jpg'), [1, 2, 3]);
+  });
+  test('wanted book with a tracked format is partly available', () {
+    final book = BinderyItem(BinderyCollection.book, {'id': 1, 'title': 'Book', 'status': 'wanted', 'ebookFilePath': '/books/book.epub'});
+    expect(book.subtitle, contains('Partly available'));
+  });
   test('author pagination uses returned offset and count', () {
     final page = BinderyPage.fromJson(BinderyCollection.author, {
       'items': [{'id': 1, 'authorName': 'Author', 'statistics': {'bookCount': 5, 'availableBookCount': 2}}],
