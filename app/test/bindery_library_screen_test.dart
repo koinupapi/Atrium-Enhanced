@@ -37,6 +37,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Test Book'), findsOneWidget);
     expect(find.text('Test Author'), findsNothing);
+    expect(find.text('1 books'), findsOneWidget);
+    await tester.tap(find.text('Add Book'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Search metadata'), findsOneWidget);
+    expect(find.text('Test Book'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

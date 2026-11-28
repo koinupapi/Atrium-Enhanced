@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/src/bindery/discovery_api.dart';
 import '../lib/src/bindery/library_api.dart';
@@ -45,5 +46,26 @@ void main() {
     expect(series.foreignId, 'hc-series:123');
     expect(series.libraryId, isNull);
     expect(series.title, 'Series');
+  });
+  test('series search and creation use documented routes and payload', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8787/'));
+    addTearDown(() => dio.close());
+    final requests = <RequestOptions>[];
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      requests.add(options);
+      handler.resolve(Response(requestOptions: options, data: options.method == 'GET'
+        ? [{'foreignId': 'hc-series:123', 'title': 'Series', 'providerId': '123', 'bookCount': 4}]
+        : {'id': 7, 'title': 'Series'}));
+    }));
+    final api = BinderyDiscoveryApi(dio);
+    final results = await api.search(BinderyCollection.series, ' Series ');
+    expect(requests.first.path, 'api/v1/series/hardcover/search');
+    expect(requests.first.queryParameters['term'], 'Series');
+    final added = await api.addSeries(results.single);
+    expect(added.id, 7);
+    expect(requests.last.path, 'api/v1/series');
+    expect(requests.last.data, {'hardcover': {
+      'foreignId': 'hc-series:123', 'title': 'Series', 'providerId': '123', 'bookCount': 4,
+    }});
   });
 }

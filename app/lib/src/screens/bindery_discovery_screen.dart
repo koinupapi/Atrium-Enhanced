@@ -169,6 +169,8 @@ class _AddDialogState extends State<_AddDialog> {
         for (var i = 0; i < keys.length; i++) {
           if (defaults[i] != null) _defaults[keys[i]] = defaults[i]!;
         }
+        final latest = int.tryParse(_defaults['author.default_monitor_latest_count'] ?? '');
+        if (latest != null && latest > 0) _latest.text = latest.toString();
         _loadingOptions = false;
       });
     } catch (_) {
@@ -188,6 +190,7 @@ class _AddDialogState extends State<_AddDialog> {
       setState(() => _error = 'Enter a positive number of books.');
       return;
     }
+    if (_busy) return;
     setState(() { _busy = true; _error = null; });
     try {
       if (widget.result.kind == BinderyCollection.series) {
@@ -209,7 +212,7 @@ class _AddDialogState extends State<_AddDialog> {
       if (!mounted) return;
       final data = error.response?.data;
       if (error.response?.statusCode == 409 && data is Map && data['formatWidened'] == true) {
-        Navigator.of(context).pop(true);
+        Navigator.of(context).pop('Existing book formats expanded.');
         return;
       }
       setState(() {
