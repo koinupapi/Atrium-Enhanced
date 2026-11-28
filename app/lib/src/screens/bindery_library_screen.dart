@@ -26,9 +26,9 @@ class _Cover extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final placeholder = Icon(item.kind == BinderyCollection.author ? Icons.person_outline : Icons.menu_book_outlined);
-    final bytes = item.image.isEmpty ? null : ref.watch(_coverProvider((instance, item.image))).valueOrNull;
+    final bytes = item.image.isEmpty ? null : ref.watch(_coverProvider((instance, item.image))).value;
     return SizedBox(width: width, height: width * 1.45, child: bytes == null
-      ? placeholder : Image.memory(bytes, fit: BoxFit.contain, errorBuilder: (context, error, stack) => placeholder));
+      ? placeholder : Image.memory(bytes, cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).ceil(), fit: BoxFit.contain, errorBuilder: (context, error, stack) => placeholder));
   }
 }
 
@@ -45,6 +45,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
   String _status = '', _media = '', _monitored = '';
   int _generation = 0;
   int _offset = 0;
+  String _appliedSearch = '';
   bool _busy = true, _more = false, _failed = false;
   List<BinderyItem> _items = [];
   @override
@@ -67,7 +68,8 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
     });
     final kind = _kind;
     final offset = _offset;
-    final search = _search.text.trim();
+    if (reset) _appliedSearch = _search.text.trim();
+    final search = _appliedSearch;
     final status = _status, media = _media, monitored = _monitored;
     try {
       final api = await ref.read(_apiProvider(widget.instance).future);
@@ -118,15 +120,18 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
             _filter('Monitoring', _monitored, {'': 'All monitoring', 'true': 'Monitored', 'false': 'Unmonitored'}, (v) => _monitored = v),
           ]),
         ],
-        Expanded(child: RefreshIndicator(onRefresh: () => _load(reset: true), child: ListView(
+        Expanded(child: RefreshIndicator(onRefresh: () => _load(reset: true), child: ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            for (final item in _items) _ItemTile(instance: widget.instance, item: item),
+          itemCount: _items.length + 1,
+          itemBuilder: (context, index) {
+            if (index < _items.length) return _ItemTile(instance: widget.instance, item: _items[index]);
+            return Column(children: [
             if (_busy) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
             if (_failed) Center(child: TextButton(onPressed: () => _load(reset: _items.isEmpty), child: const Text('Unable to load library. Retry'))),
             if (!_busy && !_failed && _items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No results'))),
             if (!_busy && !_failed && _more) Center(child: TextButton(onPressed: _load, child: const Text('Load more'))),
-          ],
+          ]);
+          },
         ))),
       ]),
     );
@@ -163,6 +168,7 @@ class _DetailScreen extends ConsumerWidget {
     return Scaffold(appBar: AppBar(title: Text(item.title), actions: [
       IconButton(tooltip: 'Refresh details', onPressed: () => ref.invalidate(provider), icon: const Icon(Icons.refresh)),
     ]), body: detail.when(
+      skipLoadingOnRefresh: false,
       data: (value) => ListView(padding: const EdgeInsets.all(16), children: [
         if (value.image.isNotEmpty) Center(child: _Cover(instance, value, width: 120)),
         Text(value.title, style: Theme.of(context).textTheme.headlineSmall),

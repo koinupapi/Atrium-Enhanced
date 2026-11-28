@@ -32,6 +32,7 @@ class BinderyItem {
       if (author is Map && author['authorName'] is String) author['authorName'],
       if (field('mediaType').isNotEmpty) field('mediaType'),
       if (field('status').isNotEmpty) field('status'),
+      if (field('status') == 'wanted' && (field('ebookFilePath').isNotEmpty || field('audiobookFilePath').isNotEmpty)) 'Partly available',
     ].join(' • ');
   }
   List<BinderyItem> get books {
@@ -77,7 +78,9 @@ class BinderyLibraryApi {
       if (kind == BinderyCollection.book && mediaType.isNotEmpty) 'mediaType': mediaType,
       if (kind != BinderyCollection.series && monitored.isNotEmpty) 'monitored': monitored,
     });
-    return BinderyPage.fromJson(kind, response.data);
+    final page = BinderyPage.fromJson(kind, response.data);
+    if (page.offset != offset) throw const FormatException('Unexpected Bindery page offset');
+    return page;
   }
   Future<BinderyItem> detail(BinderyCollection kind, int id) async {
     final response = await dio.get<dynamic>('api/v1/${kind.name}/$id');
