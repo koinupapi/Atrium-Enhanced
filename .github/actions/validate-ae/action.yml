@@ -1,0 +1,35 @@
+name: Validate AE source
+description: Run AE analysis and regression tests after dependency resolution and code generation
+inputs:
+  suite:
+    description: all, updater, tracearr or bindery
+    default: all
+runs:
+  using: composite
+  steps:
+    - if: inputs.suite == 'all' || inputs.suite == 'updater'
+      shell: bash
+      working-directory: app
+      run: |
+        dart analyze lib/src/update_check
+        flutter test test/update_check
+    - if: inputs.suite == 'all' || inputs.suite == 'tracearr'
+      shell: bash
+      working-directory: services/service_tracearr
+      run: |
+        dart analyze lib/src/providers/tracearr_providers.dart lib/src/utils/daily_activity_buckets.dart lib/src/overview/widgets/overview_activity_chart.dart
+        flutter test
+    - if: inputs.suite == 'all' || inputs.suite == 'bindery'
+      shell: bash
+      working-directory: app
+      run: |
+        dart analyze lib
+        flutter test test/add_instance_flow_test.dart test/instance_serialization_test.dart
+    - if: inputs.suite == 'all' || inputs.suite == 'bindery'
+      shell: bash
+      working-directory: packages/core_models
+      run: flutter test test/service_kind_test.dart
+    - if: inputs.suite == 'all' || inputs.suite == 'bindery'
+      shell: bash
+      working-directory: packages/core_networking
+      run: flutter test test/service_health_test.dart test/service_auth_headers_test.dart
