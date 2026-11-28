@@ -172,7 +172,7 @@ class _GridItem extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-        builder: (_) => _DetailScreen(instance: instance, item: item))),
+        builder: (_) => BinderyDetailScreen(instance: instance, item: item))),
       child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
         Expanded(child: Center(child: _Cover(instance, item, width: 112))),
         Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
@@ -195,7 +195,7 @@ class _ItemTile extends StatelessWidget {
     title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis), subtitle: Text(item.subtitle),
     trailing: const Icon(Icons.chevron_right),
     onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-      builder: (_) => _DetailScreen(instance: instance, item: item))),
+      builder: (_) => BinderyDetailScreen(instance: instance, item: item))),
   ));
 }
 
@@ -204,8 +204,8 @@ final _detailProvider = FutureProvider.autoDispose.family<BinderyItem, (Instance
   return api.detail(args.$2, args.$3);
 });
 
-class _DetailScreen extends ConsumerWidget {
-  const _DetailScreen({required this.instance, required this.item});
+class BinderyDetailScreen extends ConsumerWidget {
+  const BinderyDetailScreen({required this.instance, required this.item});
   final Instance instance;
   final BinderyItem item;
   @override

@@ -1,0 +1,153 @@
+import 'package:core_models/core_models.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../bindery/discovery_api.dart';
+import '../bindery/library_api.dart';
+import 'bindery_library_screen.dart';
+
+class BinderyDiscoveryScreen extends ConsumerStatefulWidget {
+  const BinderyDiscoveryScreen({required this.instance, super.key});
+  final Instance instance;
+  @override
+  ConsumerState<BinderyDiscoveryScreen> createState() => _BinderyDiscoveryScreenState();
+}
+
+class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen> {
+  final _query = TextEditingController();
+  BinderyCollection _kind = BinderyCollection.author;
+  List<BinderyDiscoveryResult> _results = [];
+  bool _busy = false, _searched = false, _failed = false;
+  int _generation = 0;
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+  Future<BinderyDiscoveryApi> _api() async =>
+      BinderyDiscoveryApi((await ref.read(binderyLibraryApiProvider(widget.instance).future)).dio);
+  Future<void> _search() async {
+    final term = _query.text.trim();
+    if (term.isEmpty) return;
+    final generation = ++_generation;
+    final kind = _kind;
+    setState(() { _busy = true; _failed = false; _searched = true; _results = []; });
+    try {
+      final rows = await (await _api()).search(kind, term);
+      if (!mounted || generation != _generation) return;
+      setState(() { _results = rows; _busy = false; });
+    } catch (_) {
+      if (!mounted || generation != _generation) return;
+      setState(() { _failed = true; _busy = false; });
+    }
+  }
+  Future<void> _select(BinderyDiscoveryResult result) async {
+    final api = await _api();
+    if (!mounted) return;
+    if (result.libraryId != null) {
+      final item = await BinderyLibraryApi(api.dio).detail(result.kind, result.libraryId!);
+      if (!mounted) return;
+      await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+        builder: (_) => BinderyDetailScreen(instance: widget.instance, item: item)));
+      return;
+    }
+    final added = await showDialog<bool>(context: context, builder: (_) =>
+      _AddDialog(api: api, result: result));
+    if (added == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to library. Server processing may continue.')));
+      await _search();
+    }
+  }
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(binderyLibraryApiProvider(widget.instance));
+    return Column(children: [
+      Padding(padding: const EdgeInsets.all(8), child: SegmentedButton<BinderyCollection>(
+        segments: const [
+          ButtonSegment(value: BinderyCollection.author, label: Text('Authors')),
+          ButtonSegment(value: BinderyCollection.book, label: Text('Books')),
+        ],
+        selected: {_kind}, onSelectionChanged: (values) {
+          ++_generation;
+          setState(() { _kind = values.first; _results = []; _busy = false; _searched = false; _failed = false; });
+        })),
+      Padding(padding: const EdgeInsets.all(12), child: SearchBar(
+        controller: _query, hintText: 'Search metadata', textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _search(), trailing: [IconButton(onPressed: _search, icon: const Icon(Icons.search), tooltip: 'Search metadata')])),
+      if (_busy) const LinearProgressIndicator(),
+      if (_failed) TextButton(onPressed: _search, child: const Text('Search failed. Retry')),
+      if (_searched && !_busy && !_failed && _results.isEmpty) const Text('No results'),
+      Expanded(child: ListView.builder(itemCount: _results.length, itemBuilder: (context, index) {
+        final result = _results[index];
+        return ListTile(title: Text(result.title), subtitle: Text(result.foreignId),
+          trailing: TextButton(onPressed: () async {
+            try { await _select(result); } catch (_) {
+              if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('Unable to open result.')));
+            }
+          }, child: Text(result.libraryId == null ? 'Add' : 'Open')));
+      })),
+    ]);
+  }
+}
+
+class _AddDialog extends StatefulWidget {
+  const _AddDialog({required this.api, required this.result});
+  final BinderyDiscoveryApi api;
+  final BinderyDiscoveryResult result;
+  @override
+  State<_AddDialog> createState() => _AddDialogState();
+}
+
+class _AddDialogState extends State<_AddDialog> {
+  String _format = '', _monitor = '', _newItems = '';
+  bool _searchOnAdd = false, _busy = false;
+  String? _error;
+  Future<void> _add() async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      if (widget.result.kind == BinderyCollection.author) {
+        await widget.api.addAuthor(widget.result.authorRequest(searchOnAdd: _searchOnAdd,
+          mediaType: _format.isEmpty ? null : _format,
+          monitorMode: _monitor.isEmpty ? null : _monitor,
+          monitorNewItems: _newItems.isEmpty ? null : _newItems));
+      } else {
+        await widget.api.addBook(widget.result, mediaType: _format, searchOnAdd: _searchOnAdd);
+      }
+      if (mounted) Navigator.of(context).pop(true);
+    } on DioException catch (error) {
+      if (!mounted) return;
+      final data = error.response?.data;
+      setState(() {
+        _busy = false;
+        _error = error.response?.statusCode == 409
+          ? (data is Map && data['formatWidened'] == true ? 'Already in library; formats were expanded.' : 'Already in library.')
+          : 'Unable to add. Check server settings and library before retrying.';
+      });
+    } catch (_) {
+      if (mounted) setState(() { _busy = false; _error = 'Unable to confirm addition. Check library before retrying.'; });
+    }
+  }
+  Widget _choice(String label, String value, Map<String, String> options, ValueChanged<String> change) =>
+    DropdownButtonFormField<String>(initialValue: value, decoration: InputDecoration(labelText: label),
+      items: options.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+      onChanged: _busy ? null : (v) { if (v != null) setState(() => change(v)); });
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Add ${widget.result.title}'),
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      _choice('Format', _format, {'': 'Server default', 'ebook': 'Ebook', 'audiobook': 'Audiobook', 'both': 'Both'}, (v) => _format = v),
+      if (widget.result.kind == BinderyCollection.author) ...[
+        _choice('Monitor existing books', _monitor, {'': 'Server default', 'all': 'All', 'future': 'Future', 'latest': 'Latest', 'none': 'None'}, (v) => _monitor = v),
+        _choice('Newly discovered books', _newItems, {'': 'Server default', 'all': 'Follow monitor mode', 'none': 'Do not add'}, (v) => _newItems = v),
+        const Text('Adding an author starts a catalogue sync. Server defaults may monitor many books.'),
+      ],
+      CheckboxListTile(value: _searchOnAdd, onChanged: _busy ? null : (v) => setState(() => _searchOnAdd = v ?? false), title: const Text('Search on add')),
+      if (_error != null) Text(_error!),
+      if (_busy) const LinearProgressIndicator(),
+    ])),
+    actions: [
+      TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+      FilledButton(onPressed: _busy ? null : _add, child: const Text('Add')),
+    ]);
+}

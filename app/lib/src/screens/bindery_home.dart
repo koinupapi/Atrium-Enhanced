@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'bindery_library_screen.dart';
+import 'bindery_discovery_screen.dart';
 
 /// Only implemented destinations are registered. Future milestones extend
 /// this list with Activity, Calendar, Discover and Settings.
@@ -31,6 +32,10 @@ class _BinderyHomeState extends State<BinderyHome> {
           label: 'Library',
         ),
         body: BinderyLibraryScreen(key: ValueKey(widget.instance.id), instance: widget.instance),
+      ),
+      (
+        navigation: const NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Discover'),
+        body: BinderyDiscoveryScreen(instance: widget.instance),
       ),
     ];
     return PopScope<Object?>(
