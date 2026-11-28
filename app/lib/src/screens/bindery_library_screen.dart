@@ -117,7 +117,22 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
             hintText: 'Search ${_kind.label.toLowerCase()}',
             elevation: const WidgetStatePropertyAll<double>(0),
             onSubmitted: (_) => _load(reset: true),
-            trailing: [IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => _load(reset: true)), IconButton(tooltip: 'Clear search', icon: const Icon(Icons.clear), onPressed: () { _search.clear(); _load(reset: true); })]))),
+            trailing: [
+              IconButton(
+                tooltip: 'Search',
+                icon: const Icon(Icons.search),
+                onPressed: () => _load(reset: true),
+              ),
+              IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.clear),
+                onPressed: () {
+                  _search.clear();
+                  _load(reset: true);
+                },
+              ),
+            ],
+          )),
           Wrap(spacing: 12, children: [
             if (_kind == BinderyCollection.book) ...[
               _filter('Availability', _status, {'': 'All statuses', 'imported': 'In library', 'wanted': 'Wanted', 'skipped': 'Skipped'}, (v) => _status = v),
