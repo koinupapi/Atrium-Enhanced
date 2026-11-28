@@ -40,7 +40,8 @@ void main() {
     expect(find.text('1 books'), findsOneWidget);
     await tester.tap(find.text('Add Book'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Search metadata'), findsOneWidget);
+    expect(find.widgetWithText(SearchBar, 'Search books...'), findsOneWidget);
+    expect(find.byTooltip('Open navigation menu'), findsOneWidget);
     expect(find.text('Test Book'), findsNothing);
     expect(tester.takeException(), isNull);
   });
