@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../models/tracearr_models.dart';
+import '../../utils/daily_activity_buckets.dart';
 
 /// 7-day activity trend histogram visualizing playback session counts over time.
 class OverviewActivityChart extends StatelessWidget {
@@ -90,7 +91,7 @@ class OverviewActivityChart extends StatelessWidget {
             ),
           ),
           data: (trend) {
-            final buckets = trend.plays;
+            final buckets = dailyActivityBuckets(trend);
 
             if (buckets.isEmpty) {
               return Container(

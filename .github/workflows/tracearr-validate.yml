@@ -1,0 +1,28 @@
+name: Validate Tracearr
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'fix/**'
+      - 'feature/**'
+      - rmg
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[validate tracearr]')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+        working-directory: app
+      - run: dart run tool/build_all.dart
+      - run: dart analyze lib/src/providers/tracearr_providers.dart lib/src/utils/daily_activity_buckets.dart lib/src/overview/widgets/overview_activity_chart.dart
+        working-directory: services/service_tracearr
+      - run: flutter test
+        working-directory: services/service_tracearr

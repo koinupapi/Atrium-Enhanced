@@ -73,3 +73,4 @@ jobs:
       - name: Remove signing material
         if: always()
         run: rm -f app/android/key.properties "$RUNNER_TEMP/atrium-release.jks"
+# Tracearr issues #1 and #2: publish validated device-test build.
