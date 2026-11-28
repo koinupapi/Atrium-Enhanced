@@ -138,6 +138,7 @@ class _AddDialogState extends State<_AddDialog> {
   final _latest = TextEditingController(text: '1');
   final Map<String, Map<String, String>> _options = {};
   final Map<String, String> _selected = {};
+  final Map<String, String> _defaults = {};
   @override
   void initState() {
     super.initState();
@@ -153,6 +154,8 @@ class _AddDialogState extends State<_AddDialog> {
     try {
       final resources = ['metadataprofile', 'qualityprofile', 'rootfolder'];
       final lists = await Future.wait(resources.map(widget.api.profiles));
+      final keys = ['default.media_type', 'author.default_monitor_mode', 'author.default_monitor_latest_count', 'author.default_monitor_new_items', 'library.defaultRootFolderId', 'library.defaultAudiobookRootFolderId', 'author.default_quality_profile_id'];
+      final defaults = await Future.wait(keys.map((key) async { try { return await widget.api.setting(key); } catch (_) { return null; } }));
       if (!mounted) return;
       setState(() {
         for (var i = 0; i < resources.length; i++) {
@@ -163,11 +166,18 @@ class _AddDialogState extends State<_AddDialog> {
               if (row['id'] is int) row['id'].toString(): (row['name'] ?? row['path'] ?? row['id']).toString(),
           };
         }
+        for (var i = 0; i < keys.length; i++) {
+          if (defaults[i] != null) _defaults[keys[i]] = defaults[i]!;
+        }
         _loadingOptions = false;
       });
     } catch (_) {
       if (mounted) setState(() { _loadingOptions = false; _optionsFailed = true; });
     }
+  }
+  String _defaultLabel(String key, Map<String, String> labels) {
+    final value = labels[_defaults[key]];
+    return value == null ? 'Server default' : 'Default: $value';
   }
   int? _id(String key) => int.tryParse(_selected[key] ?? '');
   Widget _profile(String label, String key, String resource) =>
@@ -198,6 +208,10 @@ class _AddDialogState extends State<_AddDialog> {
     } on DioException catch (error) {
       if (!mounted) return;
       final data = error.response?.data;
+      if (error.response?.statusCode == 409 && data is Map && data['formatWidened'] == true) {
+        Navigator.of(context).pop(true);
+        return;
+      }
       setState(() {
         _busy = false;
         _error = error.response?.statusCode == 409
@@ -217,10 +231,10 @@ class _AddDialogState extends State<_AddDialog> {
     title: Text('Add ${widget.result.title}'),
     content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       if (widget.result.kind == BinderyCollection.series) const Text('Create a Hardcover-linked series. Books are not added automatically.'),
-      if (widget.result.kind != BinderyCollection.series) _choice('Format', _format, {'': 'Server default', 'ebook': 'Ebook', 'audiobook': 'Audiobook', 'both': 'Both'}, (v) => _format = v),
+      if (widget.result.kind != BinderyCollection.series) _choice('Format', _format, {'': _defaultLabel('default.media_type', {'ebook': 'Ebook', 'audiobook': 'Audiobook', 'both': 'Both'}), 'ebook': 'Ebook', 'audiobook': 'Audiobook', 'both': 'Both'}, (v) => _format = v),
       if (widget.result.kind == BinderyCollection.author) ...[
-        _choice('Monitor existing books', _monitor, {'': 'Server default', 'all': 'All', 'future': 'Future', 'latest': 'Latest', 'none': 'None'}, (v) => _monitor = v),
-        _choice('Newly discovered books', _newItems, {'': 'Server default', 'all': 'Follow monitor mode', 'none': 'Do not add'}, (v) => _newItems = v),
+        _choice('Monitor existing books', _monitor, {'': _defaultLabel('author.default_monitor_mode', {'all': 'All', 'future': 'Future', 'latest': 'Latest', 'none': 'None'}), 'all': 'All', 'future': 'Future', 'latest': 'Latest', 'none': 'None'}, (v) => _monitor = v),
+        _choice('Newly discovered books', _newItems, {'': _defaultLabel('author.default_monitor_new_items', {'all': 'Follow monitor mode', 'none': 'Do not add'}), 'all': 'Follow monitor mode', 'none': 'Do not add'}, (v) => _newItems = v),
         if (_monitor == 'latest') TextField(controller: _latest, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Latest book count')),
         if (_loadingOptions) const LinearProgressIndicator(),
         if (_optionsFailed) TextButton(onPressed: _loadOptions, child: const Text('Profile options unavailable. Retry')),
