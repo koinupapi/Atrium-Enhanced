@@ -1,6 +1,16 @@
 name: Validate Atrium Enhanced
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Validation suite
+        type: choice
+        default: all
+        options:
+          - all
+          - updater
+          - tracearr
+          - bindery
   push:
     branches:
       - rmg
@@ -11,7 +21,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && !github.event.created && !github.event.deleted && !contains(github.event.head_commit.message, '[build apk]') && contains(github.event.head_commit.message, '[validate ae]'))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && !github.event.created && !github.event.deleted && !contains(github.event.head_commit.message, '[build apk]') && (contains(github.event.head_commit.message, '[validate ae]') || contains(github.event.head_commit.message, '[validate updater]') || contains(github.event.head_commit.message, '[validate tracearr]') || contains(github.event.head_commit.message, '[validate bindery]')))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -24,3 +34,5 @@ jobs:
         working-directory: app
       - run: dart run tool/build_all.dart
       - uses: ./.github/actions/validate-ae
+        with:
+          suite: ${{ github.event_name == 'workflow_dispatch' && inputs.suite || (contains(github.event.head_commit.message, '[validate ae]') && 'all') || (contains(github.event.head_commit.message, '[validate updater]') && 'updater') || (contains(github.event.head_commit.message, '[validate tracearr]') && 'tracearr') || (contains(github.event.head_commit.message, '[validate bindery]') && 'bindery') || 'all' }}
