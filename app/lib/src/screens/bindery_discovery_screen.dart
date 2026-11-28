@@ -114,7 +114,7 @@ class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen>
         return ListTile(leading: _ResultCover(widget.instance, result), title: Text(result.title), subtitle: subtitle.isEmpty ? null : Text(subtitle),
           trailing: TextButton(onPressed: () async {
             try { await _select(result); } catch (_) {
-              if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('Unable to open result.')));
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to open result.')));
             }
           }, child: Text(result.libraryId == null ? 'Add' : 'Open')));
       })),
@@ -182,8 +182,17 @@ class _AddDialogState extends State<_AddDialog> {
     return value == null ? 'Server default' : 'Default: $value';
   }
   int? _id(String key) => int.tryParse(_selected[key] ?? '');
-  Widget _profile(String label, String key, String resource) =>
-    _choice(label, _selected[key] ?? '', _options[resource] ?? {'': 'Server default'}, (v) => _selected[key] = v);
+  Widget _profile(String label, String key, String resource) {
+    final options = Map<String, String>.of(_options[resource] ?? {'': 'Server default'});
+    final setting = switch (key) {
+      'root' => 'library.defaultRootFolderId',
+      'audioRoot' => 'library.defaultAudiobookRootFolderId',
+      'quality' => 'author.default_quality_profile_id',
+      _ => '',
+    };
+    options[''] = _defaultLabel(setting, options);
+    return _choice(label, _selected[key] ?? '', options, (v) => _selected[key] = v);
+  }
 
   Future<void> _add() async {
     if (_monitor == 'latest' && (int.tryParse(_latest.text) ?? 0) < 1) {
