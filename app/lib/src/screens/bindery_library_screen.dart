@@ -9,14 +9,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../bindery/library_api.dart';
 import 'bindery_foundation_screen.dart';
 
-final _apiProvider = FutureProvider.autoDispose.family<BinderyLibraryApi, Instance>((ref, instance) async {
+final binderyLibraryApiProvider = FutureProvider.autoDispose.family<BinderyLibraryApi, Instance>((ref, instance) async {
   final dio = await ref.watch(dioFactoryProvider).create(instance);
   ref.onDispose(() => dio.close(force: true));
   return BinderyLibraryApi(dio);
 });
 
 final _coverProvider = FutureProvider.autoDispose.family<Uint8List?, (Instance, String)>((ref, args) async {
-  final api = await ref.watch(_apiProvider(args.$1).future);
+  final api = await ref.watch(binderyLibraryApiProvider(args.$1).future);
   return api.cover(args.$2);
 });
 
@@ -75,7 +75,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
     final search = _appliedSearch;
     final status = _status, media = _media, monitored = _monitored;
     try {
-      final api = await ref.read(_apiProvider(widget.instance).future);
+      final api = await ref.read(binderyLibraryApiProvider(widget.instance).future);
       final page = await api.list(kind, offset: offset, search: search, status: status, mediaType: media, monitored: monitored);
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -97,7 +97,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
   @override
   Widget build(BuildContext context) {
     // Keep the authenticated client alive while the library route is visible.
-    ref.watch(_apiProvider(widget.instance));
+    ref.watch(binderyLibraryApiProvider(widget.instance));
     return Column(children: [
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
           Expanded(child: Text('Library', style: Theme.of(context).textTheme.titleLarge)),
@@ -116,7 +116,6 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
             controller: _search, textInputAction: TextInputAction.search,
             hintText: 'Search ${_kind.label.toLowerCase()}',
             elevation: const WidgetStatePropertyAll<double>(0),
-            leading: const Icon(Icons.search),
             onSubmitted: (_) => _load(reset: true),
             trailing: [IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => _load(reset: true)), IconButton(tooltip: 'Clear search', icon: const Icon(Icons.clear), onPressed: () { _search.clear(); _load(reset: true); })]))),
           Wrap(spacing: 12, children: [
@@ -132,7 +131,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
           slivers: [
             if (_grid)
               SliverPadding(padding: const EdgeInsets.all(12), sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 160, childAspectRatio: 0.60, mainAxisSpacing: 8, crossAxisSpacing: 8),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 160, childAspectRatio: 0.52, mainAxisSpacing: 8, crossAxisSpacing: 8),
                 delegate: SliverChildBuilderDelegate((context, index) => _GridItem(instance: widget.instance, item: _items[index]), childCount: _items.length),
               ))
             else
@@ -186,7 +185,7 @@ class _ItemTile extends StatelessWidget {
 }
 
 final _detailProvider = FutureProvider.autoDispose.family<BinderyItem, (Instance, BinderyCollection, int)>((ref, args) async {
-  final api = await ref.watch(_apiProvider(args.$1).future);
+  final api = await ref.watch(binderyLibraryApiProvider(args.$1).future);
   return api.detail(args.$2, args.$3);
 });
 
