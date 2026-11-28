@@ -3,6 +3,23 @@ import 'package:core_networking/core_networking.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('Bindery authenticated health', () {
+    test('version response is healthy', () {
+      expect(interpretServiceHealthResponse(ServiceKind.bindery, 200,
+          <String, dynamic>{'version': '1.53.0'}), Health.ok);
+    });
+    test('refused credentials and invalid responses warn', () {
+      for (final int status in <int>[401, 403, 404, 503]) {
+        expect(interpretServiceHealthResponse(ServiceKind.bindery, status,
+            null), Health.warning);
+      }
+      for (final Object? body in <Object?>[null, '<html>', <String, dynamic>{}]) {
+        expect(interpretServiceHealthResponse(ServiceKind.bindery, 200,
+            body), Health.warning);
+      }
+    });
+  });
+
   group('aria2 JSON-RPC health', _aria2Tests);
   group('AdGuard Home anonymous health', _adguardHomeTests);
   group('proxy interception', _interceptionTests);
