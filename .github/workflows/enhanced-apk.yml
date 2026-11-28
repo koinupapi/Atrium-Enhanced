@@ -49,6 +49,7 @@ jobs:
           flutter pub get --enforce-lockfile
       - name: Generate sources
         run: dart run tool/build_all.dart
+      # Updater validation passed before requesting the first device-test APK.
       - name: Build signed universal APK
         working-directory: app
         run: flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"
