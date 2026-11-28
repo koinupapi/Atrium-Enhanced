@@ -121,6 +121,38 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
       ]),
       const SizedBox(height: 20),
     ]);
+  Future<void> _showFilters() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useRootNavigator: true,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, update) {
+            return SafeArea(
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_kind == BinderyCollection.book) ...[
+                        _filter('Availability', _status, {'': 'All statuses', 'imported': 'In library', 'wanted': 'Wanted', 'skipped': 'Skipped'}, (v) { _status = v; update(() {}); }),
+                        _filter('Format', _media, {'': 'All formats', 'ebook': 'Ebook', 'audiobook': 'Audiobook'}, (v) { _media = v; update(() {}); }),
+                      ],
+                      _filter('Monitoring', _monitored, {'': 'All monitoring', 'true': 'Monitored', 'false': 'Unmonitored'}, (v) { _monitored = v; update(() {}); }),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Keep the authenticated client alive while the library route is visible.
@@ -151,16 +183,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
           if (_kind != BinderyCollection.series) FloatingActionButton.small(heroTag: 'bindery_filters', tooltip: 'Filters',
             backgroundColor: theme.colorScheme.secondaryContainer,
             foregroundColor: theme.colorScheme.onSecondaryContainer,
-            onPressed: () => showModalBottomSheet<void>(context: context, showDragHandle: true, useRootNavigator: true,
-              builder: (context) => StatefulBuilder(builder: (context, update) => SafeArea(child: SingleChildScrollView(child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (_kind == BinderyCollection.book) ...[
-                    _filter('Availability', _status, {'': 'All statuses', 'imported': 'In library', 'wanted': 'Wanted', 'skipped': 'Skipped'}, (v) { _status = v; update(() {}); }),
-                    _filter('Format', _media, {'': 'All formats', 'ebook': 'Ebook', 'audiobook': 'Audiobook'}, (v) { _media = v; update(() {}); }),
-                  ],
-                  _filter('Monitoring', _monitored, {'': 'All monitoring', 'true': 'Monitored', 'false': 'Unmonitored'}, (v) { _monitored = v; update(() {}); }),
-                ]),
-              )))),
+            onPressed: _showFilters,
             child: const Icon(Icons.tune)),
           const SizedBox(height: 12),
           FloatingActionButton.extended(heroTag: 'bindery_add', shape: const StadiumBorder(),
