@@ -29,7 +29,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Test Author'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
     await tester.tap(find.byTooltip('Switch to grid view'));
     await tester.pumpAndSettle();
     expect(find.byType(SliverGrid), findsOneWidget);

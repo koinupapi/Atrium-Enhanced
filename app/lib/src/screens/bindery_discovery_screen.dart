@@ -8,15 +8,16 @@ import '../bindery/library_api.dart';
 import 'bindery_library_screen.dart';
 
 class BinderyDiscoveryScreen extends ConsumerStatefulWidget {
-  const BinderyDiscoveryScreen({required this.instance, super.key});
+  const BinderyDiscoveryScreen({required this.instance, this.initialKind = BinderyCollection.author, super.key});
   final Instance instance;
+  final BinderyCollection initialKind;
   @override
   ConsumerState<BinderyDiscoveryScreen> createState() => _BinderyDiscoveryScreenState();
 }
 
 class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen> {
   final _query = TextEditingController();
-  BinderyCollection _kind = BinderyCollection.author;
+  late BinderyCollection _kind = widget.initialKind;
   List<BinderyDiscoveryResult> _results = [];
   bool _busy = false, _searched = false, _failed = false;
   int _generation = 0;

@@ -1,9 +1,9 @@
 import 'package:core_models/core_models.dart';
 import 'package:core_router/core_router.dart';
-import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../bindery/library_api.dart';
 import 'bindery_library_screen.dart';
 import 'bindery_discovery_screen.dart';
 
@@ -21,6 +21,8 @@ class BinderyHome extends StatefulWidget {
 class _BinderyHomeState extends State<BinderyHome> {
   final _scaffold = GlobalKey<ScaffoldState>();
   int _selected = 0;
+  BinderyCollection _discoverKind = BinderyCollection.author;
+  int _discoverGeneration = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -31,11 +33,11 @@ class _BinderyHomeState extends State<BinderyHome> {
           selectedIcon: Icon(Icons.library_books),
           label: 'Library',
         ),
-        body: BinderyLibraryScreen(key: ValueKey(widget.instance.id), instance: widget.instance),
+        body: BinderyLibraryScreen(key: ValueKey(widget.instance.id), instance: widget.instance, onDrawer: () => _scaffold.currentState?.openDrawer(), onAdd: (kind) => setState(() { _discoverKind = kind; _discoverGeneration++; _selected = 1; })),
       ),
       (
         navigation: const NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Discover'),
-        body: BinderyDiscoveryScreen(instance: widget.instance),
+        body: BinderyDiscoveryScreen(key: ValueKey(_discoverGeneration), instance: widget.instance, initialKind: _discoverKind),
       ),
     ];
     return PopScope<Object?>(
@@ -54,11 +56,7 @@ class _BinderyHomeState extends State<BinderyHome> {
         key: _scaffold,
         drawer: widget.drawer,
         drawerEdgeDragWidth: 32,
-        appBar: AppBar(title: Row(children: [
-          Flexible(child: Text(widget.instance.name, overflow: TextOverflow.ellipsis)),
-          const SizedBox(width: Insets.sm),
-          const BetaBadge(),
-        ])),
+        appBar: _selected == 1 ? AppBar(title: const Text('Discover')) : null,
         body: IndexedStack(index: _selected, children: destinations.map((d) => d.body).toList()),
         bottomNavigationBar: destinations.length < 2 ? null : NavigationBar(
           selectedIndex: _selected,
