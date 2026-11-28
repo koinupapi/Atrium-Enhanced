@@ -1,0 +1,30 @@
+name: Validate Bindery foundation
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feature/bindery/**'
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && !github.event.created && !github.event.deleted && contains(github.event.head_commit.message, '[validate bindery]'))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+        working-directory: app
+      - run: dart run tool/build_all.dart
+      - run: dart analyze lib
+        working-directory: app
+      - run: flutter test test/service_kind_test.dart
+        working-directory: packages/core_models
+      - run: flutter test test/service_health_test.dart test/service_auth_headers_test.dart
+        working-directory: packages/core_networking
+      - run: flutter test test/add_instance_flow_test.dart test/instance_serialization_test.dart
+        working-directory: app
