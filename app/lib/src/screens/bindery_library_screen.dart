@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../bindery/library_api.dart';
+import 'bindery_foundation_screen.dart';
 
 final _apiProvider = FutureProvider.autoDispose.family<BinderyLibraryApi, Instance>((ref, instance) async {
   final dio = await ref.watch(dioFactoryProvider).create(instance);
@@ -95,11 +96,12 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
   Widget build(BuildContext context) {
     // Keep the authenticated client alive while the library route is visible.
     ref.watch(_apiProvider(widget.instance));
-    return Scaffold(
-      appBar: AppBar(title: const Text('Bindery library'), actions: [
-        IconButton(tooltip: 'Refresh library', onPressed: () => _load(reset: true), icon: const Icon(Icons.refresh)),
-      ]),
-      body: Column(children: [
+    return Column(children: [
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
+          Expanded(child: Text('Library', style: Theme.of(context).textTheme.titleLarge)),
+          IconButton(tooltip: 'Server status', icon: const Icon(Icons.info_outline), onPressed: () => showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (_) => SizedBox(height: 220, child: BinderyFoundationScreen(instance: widget.instance)))),
+          IconButton(tooltip: 'Refresh library', onPressed: () => _load(reset: true), icon: const Icon(Icons.refresh)),
+        ])),
         Padding(padding: const EdgeInsets.all(8), child: SegmentedButton<BinderyCollection>(
           segments: BinderyCollection.values.map((kind) => ButtonSegment(value: kind, label: Text(kind.label))).toList(),
           selected: {_kind}, onSelectionChanged: (values) {
@@ -107,11 +109,13 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
             _load(reset: true);
           })),
         if (_kind != BinderyCollection.series) ...[
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: TextField(
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: SearchBar(
             controller: _search, textInputAction: TextInputAction.search,
+            hintText: 'Search ${_kind.label.toLowerCase()}',
+            elevation: const WidgetStatePropertyAll<double>(0),
+            leading: const Icon(Icons.search),
             onSubmitted: (_) => _load(reset: true),
-            decoration: InputDecoration(labelText: 'Search ${_kind.label.toLowerCase()}',
-              suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: () => _load(reset: true))))),
+            trailing: [IconButton(tooltip: 'Clear search', icon: const Icon(Icons.clear), onPressed: () { _search.clear(); _load(reset: true); })]))),
           Wrap(spacing: 12, children: [
             if (_kind == BinderyCollection.book) ...[
               _filter('Availability', _status, {'': 'All statuses', 'imported': 'In library', 'wanted': 'Wanted', 'skipped': 'Skipped'}, (v) => _status = v),
@@ -133,8 +137,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
           ]);
           },
         ))),
-      ]),
-    );
+      ]);
   }
 }
 
@@ -143,13 +146,16 @@ class _ItemTile extends StatelessWidget {
   final Instance instance;
   final BinderyItem item;
   @override
-  Widget build(BuildContext context) => ListTile(
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    child: ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     leading: _Cover(instance, item),
-    title: Text(item.title), subtitle: Text(item.subtitle),
+    title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis), subtitle: Text(item.subtitle),
     trailing: const Icon(Icons.chevron_right),
     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => _DetailScreen(instance: instance, item: item))),
-  );
+  ));
 }
 
 final _detailProvider = FutureProvider.autoDispose.family<BinderyItem, (Instance, BinderyCollection, int)>((ref, args) async {
