@@ -127,12 +127,42 @@ class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen>
           if (result.data['bookCount'] is int) "${result.data['bookCount']} books",
           if (result.libraryId != null) 'In library',
         ].join(' • ');
-        return ListTile(leading: _ResultCover(widget.instance, result), title: Text(result.title), subtitle: subtitle.isEmpty ? null : Text(subtitle),
-          trailing: TextButton(onPressed: () async {
-            try { await _select(result); } catch (_) {
-              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to open result.')));
-            }
-          }, child: Text(result.libraryId == null ? 'Add' : 'Open')));
+        final theme = Theme.of(context);
+        final statistics = result.data['statistics'];
+        final works = statistics is Map ? statistics['bookCount'] : null;
+        final metadata = [
+          if (subtitle.isNotEmpty) subtitle,
+          if (works is int) 'Up to $works works',
+          if (result.data['topWork'] is String) result.data['topWork'] as String,
+          if (result.data['provider'] is String) result.data['provider'] as String,
+        ].join(' • ');
+        return Card(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          clipBehavior: Clip.antiAlias,
+          color: theme.colorScheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: InkWell(
+            onTap: () async {
+              FocusScope.of(context).unfocus();
+              try { await _select(result); } catch (_) {
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to open result.')));
+              }
+            },
+            child: Row(children: [
+              SizedBox(width: 100, height: 150, child: _ResultCover(widget.instance, result)),
+              Expanded(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(result.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  if (metadata.isNotEmpty) Text(metadata, style: theme.textTheme.bodySmall),
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerRight, child: result.libraryId == null
+                    ? Icon(Icons.add_circle_outline, color: theme.colorScheme.primary)
+                    : Chip(avatar: const Icon(Icons.check, size: 16), label: const Text('Added'))),
+                ],
+              ))),
+            ]),
+          ),
+        );
       })),
     ]));
   }
@@ -255,9 +285,9 @@ class _AddDialogState extends State<_AddDialog> {
       items: options.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
       onChanged: _busy ? null : (v) { if (v != null) setState(() => change(v)); });
   @override
-  Widget build(BuildContext context) => PopScope(canPop: !_busy, child: AlertDialog(
-    title: Text('Add ${widget.result.title}'),
-    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) => PopScope(canPop: !_busy, child: SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(24, 24, 24, 16 + MediaQuery.viewInsetsOf(context).bottom), child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Add ${widget.result.title}', style: Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height: 16),
       if (widget.result.kind == BinderyCollection.series) const Text('Create a Hardcover-linked series. Books are not added automatically.'),
       if (widget.result.kind != BinderyCollection.series) _choice('Format', _format, {'': _defaultLabel('default.media_type', {'ebook': 'Ebook', 'audiobook': 'Audiobook', 'both': 'Both'}), 'ebook': 'Ebook', 'audiobook': 'Audiobook', 'both': 'Both'}, (v) => _format = v),
       if (widget.result.kind == BinderyCollection.author) ...[
@@ -277,9 +307,10 @@ class _AddDialogState extends State<_AddDialog> {
       if (widget.result.kind != BinderyCollection.series) CheckboxListTile(value: _searchOnAdd, onChanged: _busy ? null : (v) => setState(() => _searchOnAdd = v ?? false), title: const Text('Search on add')),
       if (_error != null) Text(_error!),
       if (_busy) const LinearProgressIndicator(),
-    ])),
-    actions: [
+      const SizedBox(height: 16),
+      Row(mainAxisAlignment: MainAxisAlignment.end, children: [
       TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
       FilledButton(onPressed: _busy || _loadingOptions ? null : _add, child: const Text('Add')),
-    ]));
+      ]),
+    ])))));
 }
