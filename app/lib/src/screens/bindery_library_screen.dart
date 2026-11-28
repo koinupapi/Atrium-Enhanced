@@ -109,9 +109,16 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
     }
   }
   Widget _filter(String label, String value, Map<String, String> choices, ValueChanged<String> change) =>
-    DropdownButton<String>(value: value, hint: Text(label),
-      items: choices.entries.map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value))).toList(),
-      onChanged: (next) { if (next != null) { setState(() => change(next)); _load(reset: true); } });
+    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final entry in choices.entries)
+          ChoiceChip(label: Text(entry.value), selected: value == entry.key,
+            onSelected: (selected) { if (selected) { setState(() => change(entry.key)); _load(reset: true); } }),
+      ]),
+      const SizedBox(height: 20),
+    ]);
   @override
   Widget build(BuildContext context) {
     // Keep the authenticated client alive while the library route is visible.
@@ -143,15 +150,15 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
             backgroundColor: theme.colorScheme.secondaryContainer,
             foregroundColor: theme.colorScheme.onSecondaryContainer,
             onPressed: () => showModalBottomSheet<void>(context: context, showDragHandle: true, useRootNavigator: true,
-              builder: (context) => StatefulBuilder(builder: (context, update) => SafeArea(child: Padding(
-                padding: const EdgeInsets.all(16), child: Column(mainAxisSize: MainAxisSize.min, children: [
+              builder: (context) => StatefulBuilder(builder: (context, update) => SafeArea(child: SingleChildScrollView(child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   if (_kind == BinderyCollection.book) ...[
                     _filter('Availability', _status, {'': 'All statuses', 'imported': 'In library', 'wanted': 'Wanted', 'skipped': 'Skipped'}, (v) { _status = v; update(() {}); }),
                     _filter('Format', _media, {'': 'All formats', 'ebook': 'Ebook', 'audiobook': 'Audiobook'}, (v) { _media = v; update(() {}); }),
                   ],
                   _filter('Monitoring', _monitored, {'': 'All monitoring', 'true': 'Monitored', 'false': 'Unmonitored'}, (v) { _monitored = v; update(() {}); }),
                 ]),
-              )))),
+              ))))),
             child: const Icon(Icons.tune)),
           const SizedBox(height: 12),
           FloatingActionButton.extended(heroTag: 'bindery_add', shape: const StadiumBorder(),
