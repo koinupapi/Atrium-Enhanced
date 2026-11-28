@@ -26,5 +26,5 @@ jobs:
         working-directory: packages/core_models
       - run: flutter test test/service_health_test.dart test/service_auth_headers_test.dart test/bindery_key_test.dart
         working-directory: packages/core_networking
-      - run: flutter test test/add_instance_flow_test.dart test/instance_serialization_test.dart
+      - run: flutter test test/add_instance_flow_test.dart test/instance_serialization_test.dart test/bindery_brand_icon_test.dart
         working-directory: app

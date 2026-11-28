@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../service_icon.dart';
+
 final binderyVersionProvider =
     FutureProvider.autoDispose.family<String, Instance>((ref, instance) async {
   final Dio dio = await ref.watch(dioFactoryProvider).create(instance);
@@ -32,7 +34,7 @@ class BinderyFoundationScreen extends ConsumerWidget {
       children: [
         Card(
           child: ListTile(
-            leading: const Icon(Icons.menu_book_outlined),
+            leading: const ServiceIcon(kind: ServiceKind.bindery),
             title: const Text('Bindery server'),
             subtitle: version.when(
               skipLoadingOnRefresh: false,
