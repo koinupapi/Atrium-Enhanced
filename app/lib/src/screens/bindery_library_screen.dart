@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:core_models/core_models.dart';
@@ -47,6 +48,12 @@ class BinderyLibraryScreen extends ConsumerStatefulWidget {
 class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
   BinderyCollection _kind = BinderyCollection.author;
   final _search = TextEditingController();
+  Timer? _searchDebounce;
+  void _searchChanged(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 600), () { if (mounted) _load(reset: true); });
+  }
   String _status = '', _media = '', _monitored = '';
   int _generation = 0;
   int _offset = 0;
@@ -67,6 +74,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
   }
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -117,10 +125,10 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
           textInputAction: TextInputAction.search,
           elevation: const WidgetStatePropertyAll<double>(0),
           backgroundColor: WidgetStatePropertyAll<Color>(theme.colorScheme.surfaceContainerHigh),
-          onSubmitted: (_) => _load(reset: true),
+          onChanged: _searchChanged,
+          onSubmitted: (_) { _searchDebounce?.cancel(); _load(reset: true); },
           trailing: [
-            IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => _load(reset: true)),
-            IconButton(tooltip: 'Clear search', icon: const Icon(Icons.clear), onPressed: () { _search.clear(); _load(reset: true); }),
+            if (_search.text.isNotEmpty) IconButton(tooltip: 'Clear search', icon: const Icon(Icons.close), onPressed: () { _searchDebounce?.cancel(); _search.clear(); _load(reset: true); }),
           ],
         ),
         actions: [
@@ -155,7 +163,9 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
       body: Column(children: [
         Padding(padding: const EdgeInsets.all(8), child: SegmentedButton<BinderyCollection>(
           segments: BinderyCollection.values.map((kind) => ButtonSegment(value: kind, label: Text(kind.label))).toList(),
+          showSelectedIcon: false, expandedInsets: EdgeInsets.zero,
           selected: {_kind}, onSelectionChanged: (values) {
+            _searchDebounce?.cancel();
             setState(() { _kind = values.first; _search.clear(); _status = ''; _media = ''; _monitored = ''; });
             _load(reset: true);
           })),

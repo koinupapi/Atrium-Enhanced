@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:core_models/core_models.dart';
 import 'package:dio/dio.dart';
@@ -37,12 +38,20 @@ class BinderyDiscoveryScreen extends ConsumerStatefulWidget {
 
 class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen> {
   final _query = TextEditingController();
+  Timer? _debounce;
+  void _changed(String value) {
+    _debounce?.cancel();
+    ++_generation;
+    setState(() { _results = []; _busy = false; _searched = false; _failed = false; });
+    if (value.trim().isNotEmpty) _debounce = Timer(const Duration(milliseconds: 600), () { if (mounted) _search(); });
+  }
   late BinderyCollection _kind = widget.initialKind;
   List<BinderyDiscoveryResult> _results = [];
   bool _busy = false, _searched = false, _failed = false;
   int _generation = 0;
   @override
   void dispose() {
+    _debounce?.cancel();
     _query.dispose();
     super.dispose();
   }
@@ -73,7 +82,7 @@ class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen>
         builder: (_) => BinderyDetailScreen(instance: widget.instance, item: item)));
       return;
     }
-    final added = await showDialog<String>(context: context, barrierDismissible: false, builder: (_) =>
+    final added = await showModalBottomSheet<String>(context: context, useRootNavigator: true, isScrollControlled: true, useSafeArea: true, isDismissible: false, enableDrag: false, builder: (_) =>
       _AddDialog(api: api, result: result));
     if (added != null && mounted) {
       widget.onAdded?.call();
@@ -84,20 +93,27 @@ class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen>
   @override
   Widget build(BuildContext context) {
     ref.watch(binderyLibraryApiProvider(widget.instance));
-    return Column(children: [
+    return Scaffold(appBar: AppBar(title: SearchBar(
+      controller: _query, hintText: 'Search ${_kind.label.toLowerCase()}...',
+      elevation: const WidgetStatePropertyAll<double>(0),
+      backgroundColor: WidgetStatePropertyAll<Color>(Theme.of(context).colorScheme.surfaceContainerHigh),
+      textInputAction: TextInputAction.search, onChanged: _changed,
+      onSubmitted: (_) { _debounce?.cancel(); _search(); },
+      trailing: [if (_query.text.isNotEmpty) IconButton(tooltip: 'Clear search', icon: const Icon(Icons.close), onPressed: () { _query.clear(); _changed(''); })],
+    )), body: Column(children: [
       Padding(padding: const EdgeInsets.all(8), child: SegmentedButton<BinderyCollection>(
         segments: const [
           ButtonSegment(value: BinderyCollection.author, label: Text('Authors')),
           ButtonSegment(value: BinderyCollection.book, label: Text('Books')),
           ButtonSegment(value: BinderyCollection.series, label: Text('Series')),
         ],
+        showSelectedIcon: false, expandedInsets: EdgeInsets.zero,
         selected: {_kind}, onSelectionChanged: (values) {
+          _debounce?.cancel();
+          _query.clear();
           ++_generation;
           setState(() { _kind = values.first; _results = []; _busy = false; _searched = false; _failed = false; });
         })),
-      Padding(padding: const EdgeInsets.all(12), child: SearchBar(
-        controller: _query, hintText: 'Search metadata', textInputAction: TextInputAction.search,
-        onSubmitted: (_) => _search(), trailing: [IconButton(onPressed: _search, icon: const Icon(Icons.search), tooltip: 'Search metadata')])),
       if (_busy) const LinearProgressIndicator(),
       if (_failed) TextButton(onPressed: _search, child: const Text('Search failed. Retry')),
       if (_searched && !_busy && !_failed && _results.isEmpty) const Text('No results'),
@@ -118,7 +134,7 @@ class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen>
             }
           }, child: Text(result.libraryId == null ? 'Add' : 'Open')));
       })),
-    ]);
+    ]));
   }
 }
 

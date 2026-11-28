@@ -57,7 +57,6 @@ class _BinderyHomeState extends State<BinderyHome> {
         key: _scaffold,
         drawer: widget.drawer,
         drawerEdgeDragWidth: 32,
-        appBar: _selected == 1 ? AppBar(title: const Text('Discover')) : null,
         body: IndexedStack(index: _selected, children: destinations.map((d) => d.body).toList()),
         bottomNavigationBar: destinations.length < 2 ? null : NavigationBar(
           selectedIndex: _selected,
