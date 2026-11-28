@@ -40,6 +40,7 @@ enum _HealthMode {
     case ServiceKind.sonarr:
     case ServiceKind.radarr:
       return (path: 'api/v3/system/status', mode: _HealthMode.authed);
+    case ServiceKind.bindery:
     case ServiceKind.lidarr:
     case ServiceKind.prowlarr:
       return (path: 'api/v1/system/status', mode: _HealthMode.authed);
@@ -312,6 +313,11 @@ Health interpretServiceHealthResponse(
   switch (mode) {
     case _HealthMode.authed:
       if (status >= 200 && status < 300) {
+        if (kind == ServiceKind.bindery &&
+            !(data is Map && data['version'] is String &&
+                (data['version'] as String).isNotEmpty)) {
+          return Health.warning;
+        }
         if (kind == ServiceKind.speedtestTracker &&
             !_isSpeedtestResultsEnvelope(data)) {
           // The host answered, but not with the authenticated API contract.

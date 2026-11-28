@@ -416,6 +416,9 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
       ServiceKind.cleanuparr => const SizedBox.shrink(),
       // Owns its own scaffold, handled above.
       ServiceKind.slskd => const SizedBox.shrink(),
+      ServiceKind.bindery => const Center(
+        child: Text('Bindery library integration is in development.'),
+      ),
     };
   }
 }

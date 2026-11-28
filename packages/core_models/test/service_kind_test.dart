@@ -39,6 +39,7 @@ void main() {
         'aria2',
         'cleanuparr',
         'slskd',
+        'bindery',
       ],
     );
   });
@@ -167,6 +168,15 @@ void main() {
     expect(ServiceKind.slskd.authStyle, AuthStyle.apiKey);
     expect(ServiceKind.slskd.role, ServiceRole.downloader);
     expect(ServiceKind.slskd.acceptsTorrents, isFalse);
+  });
+
+  test('Bindery is a beta API-key automation service', () {
+    expect(ServiceKind.bindery.displayName, 'Bindery');
+    expect(ServiceKind.bindery.isBeta, isTrue);
+    expect(ServiceKind.bindery.defaultPort, 8787);
+    expect(ServiceKind.bindery.authStyle, AuthStyle.apiKey);
+    expect(ServiceKind.bindery.role, ServiceRole.automation);
+    expect(ServiceKind.bindery.acceptsTorrents, isFalse);
   });
 
   test('existing services retain their default ports', () {
