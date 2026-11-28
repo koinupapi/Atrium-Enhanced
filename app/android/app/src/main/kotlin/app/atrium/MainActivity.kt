@@ -42,6 +42,28 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(version)
                     }
                     "cacheDirectory" -> result.success(java.io.File(cacheDir, "updates").apply { mkdirs() }.absolutePath)
+                    "sha256" -> {
+                        val directory = java.io.File(cacheDir, "updates").canonicalFile
+                        val file = java.io.File(requireNotNull(call.argument<String>("path"))).canonicalFile
+                        require(file.parentFile == directory && file.isFile)
+                        Thread {
+                            try {
+                                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                                file.inputStream().use { input ->
+                                    val buffer = ByteArray(65536)
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        digest.update(buffer, 0, count)
+                                    }
+                                }
+                                val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                                runOnUiThread { result.success(hash) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("HASH_ERROR", e.message, null) }
+                            }
+                        }.start()
+                    }
                     "install" -> {
                         val directory = java.io.File(cacheDir, "updates").canonicalFile
                         val file = java.io.File(requireNotNull(call.argument<String>("path"))).canonicalFile
