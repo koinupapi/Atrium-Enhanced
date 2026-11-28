@@ -160,7 +160,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
                   ],
                   _filter('Monitoring', _monitored, {'': 'All monitoring', 'true': 'Monitored', 'false': 'Unmonitored'}, (v) { _monitored = v; update(() {}); }),
                 ]),
-              )))))),
+              )))),
             child: const Icon(Icons.tune)),
           const SizedBox(height: 12),
           FloatingActionButton.extended(heroTag: 'bindery_add', shape: const StadiumBorder(),
@@ -246,7 +246,7 @@ final _detailProvider = FutureProvider.autoDispose.family<BinderyItem, (Instance
 });
 
 class BinderyDetailScreen extends ConsumerWidget {
-  const BinderyDetailScreen({required this.instance, required this.item});
+  const BinderyDetailScreen({required this.instance, required this.item, super.key});
   final Instance instance;
   final BinderyItem item;
   @override
