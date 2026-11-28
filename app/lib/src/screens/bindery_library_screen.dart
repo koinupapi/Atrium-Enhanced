@@ -47,6 +47,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
   int _generation = 0;
   int _offset = 0;
   String _appliedSearch = '';
+  bool _grid = false;
   bool _busy = true, _more = false, _failed = false;
   List<BinderyItem> _items = [];
   @override
@@ -99,6 +100,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
     return Column(children: [
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
           Expanded(child: Text('Library', style: Theme.of(context).textTheme.titleLarge)),
+          IconButton(tooltip: _grid ? 'Switch to list view' : 'Switch to grid view', icon: Icon(_grid ? Icons.view_list : Icons.grid_view), onPressed: () => setState(() => _grid = !_grid)),
           IconButton(tooltip: 'Server status', icon: const Icon(Icons.info_outline), onPressed: () => showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (_) => SizedBox(height: 220, child: BinderyFoundationScreen(instance: widget.instance)))),
           IconButton(tooltip: 'Refresh library', onPressed: () => _load(reset: true), icon: const Icon(Icons.refresh)),
         ])),
@@ -115,7 +117,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
             elevation: const WidgetStatePropertyAll<double>(0),
             leading: const Icon(Icons.search),
             onSubmitted: (_) => _load(reset: true),
-            trailing: [IconButton(tooltip: 'Clear search', icon: const Icon(Icons.clear), onPressed: () { _search.clear(); _load(reset: true); })]))),
+            trailing: [IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => _load(reset: true)), IconButton(tooltip: 'Clear search', icon: const Icon(Icons.clear), onPressed: () { _search.clear(); _load(reset: true); })]))),
           Wrap(spacing: 12, children: [
             if (_kind == BinderyCollection.book) ...[
               _filter('Availability', _status, {'': 'All statuses', 'imported': 'In library', 'wanted': 'Wanted', 'skipped': 'Skipped'}, (v) => _status = v),
@@ -124,21 +126,48 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
             _filter('Monitoring', _monitored, {'': 'All monitoring', 'true': 'Monitored', 'false': 'Unmonitored'}, (v) => _monitored = v),
           ]),
         ],
-        Expanded(child: RefreshIndicator(onRefresh: () => _load(reset: true), child: ListView.builder(
+        Expanded(child: RefreshIndicator(onRefresh: () => _load(reset: true), child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          itemCount: _items.length + 1,
-          itemBuilder: (context, index) {
-            if (index < _items.length) return _ItemTile(instance: widget.instance, item: _items[index]);
-            return Column(children: [
-            if (_busy) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-            if (_failed) Center(child: TextButton(onPressed: () => _load(reset: _items.isEmpty), child: const Text('Unable to load library. Retry'))),
-            if (!_busy && !_failed && _items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No results'))),
-            if (!_busy && !_failed && _more) Center(child: TextButton(onPressed: _load, child: const Text('Load more'))),
-          ]);
+          slivers: [
+            if (_grid)
+              SliverPadding(padding: const EdgeInsets.all(12), sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 160, childAspectRatio: 0.60, mainAxisSpacing: 8, crossAxisSpacing: 8),
+                delegate: SliverChildBuilderDelegate((context, index) => _GridItem(instance: widget.instance, item: _items[index]), childCount: _items.length),
+              ))
+            else
+              SliverList(delegate: SliverChildBuilderDelegate((context, index) => _ItemTile(instance: widget.instance, item: _items[index]), childCount: _items.length)),
+            SliverToBoxAdapter(child: Column(children: [
+              if (_busy) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (_failed) Center(child: TextButton(onPressed: () => _load(reset: _items.isEmpty), child: const Text('Unable to load library. Retry'))),
+              if (!_busy && !_failed && _items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No results'))),
+              if (!_busy && !_failed && _more) Center(child: TextButton(onPressed: _load, child: const Text('Load more'))),
+            ])),
+          ],
+        ))),
+      ]);
           },
         ))),
       ]);
   }
+}
+
+class _GridItem extends StatelessWidget {
+  const _GridItem({required this.instance, required this.item});
+  final Instance instance;
+  final BinderyItem item;
+  @override
+  Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+        builder: (_) => _DetailScreen(instance: instance, item: item))),
+      child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
+        Expanded(child: Center(child: _Cover(instance, item, width: 112))),
+        Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+        if (item.subtitle.isNotEmpty) Text(item.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+      ])),
+    ),
+  );
 }
 
 class _ItemTile extends StatelessWidget {
@@ -153,7 +182,7 @@ class _ItemTile extends StatelessWidget {
     leading: _Cover(instance, item),
     title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis), subtitle: Text(item.subtitle),
     trailing: const Icon(Icons.chevron_right),
-    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+    onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
       builder: (_) => _DetailScreen(instance: instance, item: item))),
   ));
 }
