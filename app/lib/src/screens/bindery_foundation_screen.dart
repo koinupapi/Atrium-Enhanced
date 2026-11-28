@@ -56,10 +56,6 @@ class BinderyFoundationScreen extends ConsumerWidget {
             ),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.all(16),
-          child: Text('Library browsing and management are coming in later beta updates.'),
-        ),
       ],
     );
   }
