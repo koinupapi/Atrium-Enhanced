@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 
 import '../dashboard/dashboard_board.dart';
 import '../health_providers.dart';
+import '../service_icon.dart';
 import 'reorder_sidebar_screen.dart';
 
 /// Home screen. Services live in the navigation drawer (the sidebar); the
@@ -502,6 +503,9 @@ class _HealthAwareTile extends ConsumerWidget {
     final Health health = asyncHealth.value ?? Health.unknown;
     return ServiceTile(
       instance: instance,
+      serviceIcon: instance.kind == ServiceKind.bindery
+          ? Center(child: ServiceIcon(kind: instance.kind))
+          : null,
       health: health,
       onTap: () {
         final GoRouter router = GoRouter.of(context);

@@ -1,0 +1,25 @@
+name: Validate Bindery foundation
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feature/bindery/**'
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && !github.event.created && !github.event.deleted && !contains(github.event.head_commit.message, '[build apk]') && !contains(github.event.head_commit.message, '[validate ae]') && contains(github.event.head_commit.message, '[validate bindery]'))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+        working-directory: app
+      - run: dart run tool/build_all.dart
+      - uses: ./.github/actions/validate-ae
+        with:
+          suite: bindery

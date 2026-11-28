@@ -38,6 +38,7 @@ abstract final class ServiceVisuals {
         ServiceKind.aria2 => Icons.download_for_offline_outlined,
         ServiceKind.cleanuparr => Icons.cleaning_services_outlined,
         ServiceKind.slskd => Icons.library_music_outlined,
+        ServiceKind.bindery => Icons.menu_book_outlined,
       };
 
   static Color accent(ServiceKind kind) => switch (kind) {
@@ -71,6 +72,7 @@ abstract final class ServiceVisuals {
         ServiceKind.aria2 => const Color(0xFF2F6FA8),
         ServiceKind.cleanuparr => const Color(0xFF7C3AED),
         ServiceKind.slskd => const Color(0xFF007ACC),
+        ServiceKind.bindery => const Color(0xFF8B7355),
       };
 
   /// Human label for a [ServiceRole] section header.

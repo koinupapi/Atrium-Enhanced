@@ -40,6 +40,7 @@ enum _HealthMode {
     case ServiceKind.sonarr:
     case ServiceKind.radarr:
       return (path: 'api/v3/system/status', mode: _HealthMode.authed);
+    case ServiceKind.bindery:
     case ServiceKind.lidarr:
     case ServiceKind.prowlarr:
       return (path: 'api/v1/system/status', mode: _HealthMode.authed);
@@ -253,6 +254,19 @@ class HealthProbe {
           ? await dio.get<dynamic>(path, options: options)
           : await dio.post<dynamic>(path, data: body, options: options);
       final int status = resp.statusCode ?? 0;
+      if (instance.kind == ServiceKind.bindery && connectionOnly &&
+          interpretServiceHealthResponse(instance.kind, status, resp.data,
+              contentType: resp.headers.value(Headers.contentTypeHeader)) == Health.ok) {
+        // LAN bypass can accept an incorrect key. Compare against the
+        // admin auth configuration in memory; never log or store its key.
+        final config = await dio.get<dynamic>('api/v1/auth/config',
+            options: Options(validateStatus: (_) => true,
+                followRedirects: false, receiveTimeout: const Duration(seconds: 8)));
+        final auth = instance.auth;
+        return auth is InstanceAuthApiKey && config.statusCode == 200 &&
+                binderyKeyMatches(auth.apiKey, config.data)
+            ? Health.ok : Health.warning;
+      }
       return interpretServiceHealthResponse(
         instance.kind,
         status,
@@ -312,6 +326,11 @@ Health interpretServiceHealthResponse(
   switch (mode) {
     case _HealthMode.authed:
       if (status >= 200 && status < 300) {
+        if (kind == ServiceKind.bindery &&
+            !(data is Map && data['version'] is String &&
+                (data['version'] as String).isNotEmpty)) {
+          return Health.warning;
+        }
         if (kind == ServiceKind.speedtestTracker &&
             !_isSpeedtestResultsEnvelope(data)) {
           // The host answered, but not with the authenticated API contract.
@@ -437,3 +456,8 @@ bool _subsonicSaysOk(Object? data) {
   final Object? envelope = data['subsonic-response'];
   return envelope is Map && envelope['status'] == 'ok';
 }
+
+/// Compare the configured key without exposing the server credential.
+bool binderyKeyMatches(String supplied, Object? config) =>
+    supplied.isNotEmpty && config is Map && config['apiKey'] is String &&
+    config['apiKey'] == supplied;

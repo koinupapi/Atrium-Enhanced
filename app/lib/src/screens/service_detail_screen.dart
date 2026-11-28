@@ -1,4 +1,5 @@
 import 'package:core_models/core_models.dart';
+import 'bindery_foundation_screen.dart';
 import 'package:core_profile/core_profile.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
@@ -416,6 +417,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
       ServiceKind.cleanuparr => const SizedBox.shrink(),
       // Owns its own scaffold, handled above.
       ServiceKind.slskd => const SizedBox.shrink(),
+      ServiceKind.bindery => BinderyFoundationScreen(instance: instance),
     };
   }
 }

@@ -13,6 +13,7 @@ class ServiceTile extends StatelessWidget {
     required this.instance,
     this.health = Health.unknown,
     this.subtitle,
+    this.serviceIcon,
     this.onTap,
     this.onLongPress,
     super.key,
@@ -20,6 +21,7 @@ class ServiceTile extends StatelessWidget {
 
   final Instance instance;
   final Health health;
+  final Widget? serviceIcon;
 
   /// Overrides the default subtitle (the service tagline) when provided -
   /// e.g., a queue count or "3 missing".
@@ -39,7 +41,7 @@ class ServiceTile extends StatelessWidget {
             color: accent.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(Radii.sm),
           ),
-          child: Icon(ServiceVisuals.icon(instance.kind), color: accent),
+          child: serviceIcon ?? Icon(ServiceVisuals.icon(instance.kind), color: accent),
         ),
         title: Row(
           children: <Widget>[

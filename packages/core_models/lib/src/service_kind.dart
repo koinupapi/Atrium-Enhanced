@@ -33,7 +33,8 @@ enum ServiceKind {
   adguardHome,
   aria2,
   cleanuparr,
-  slskd;
+  slskd,
+  bindery;
 
   /// All [ServiceKind] entries sorted alphabetically by their display name.
   static List<ServiceKind> get sortedValues =>
@@ -82,6 +83,7 @@ extension ServiceKindX on ServiceKind {
         ServiceKind.aria2 => 'aria2',
         ServiceKind.cleanuparr => 'Cleanuparr',
         ServiceKind.slskd => 'slskd',
+        ServiceKind.bindery => 'Bindery',
       };
 
   /// One-line role description.
@@ -116,6 +118,7 @@ extension ServiceKindX on ServiceKind {
         ServiceKind.aria2 => 'Download client',
         ServiceKind.cleanuparr => 'Malware blocker & cleaner',
         ServiceKind.slskd => 'Soulseek client',
+        ServiceKind.bindery => 'Books',
       };
 
   /// Whether this service's integration is still in beta. Surfaced as a
@@ -126,6 +129,7 @@ extension ServiceKindX on ServiceKind {
         ServiceKind.rtorrent ||
         ServiceKind.aria2 ||
         ServiceKind.cleanuparr ||
+        ServiceKind.bindery ||
         ServiceKind.slskd =>
           true,
         _ => false,
@@ -174,6 +178,7 @@ extension ServiceKindX on ServiceKind {
         ServiceKind.cleanuparr => 11011,
         // slskd default HTTP/API port.
         ServiceKind.slskd => 5030,
+        ServiceKind.bindery => 8787,
       };
 
   /// What auth flow the service uses by default. Some services (Jellyfin) can
@@ -192,6 +197,7 @@ extension ServiceKindX on ServiceKind {
         ServiceKind.gluetun ||
         ServiceKind.myspeed ||
         ServiceKind.cleanuparr ||
+        ServiceKind.bindery ||
         ServiceKind.ombi =>
           AuthStyle.apiKey,
         // aria2's credential is its `--rpc-secret`, which is sent as the
@@ -232,7 +238,8 @@ extension ServiceKindX on ServiceKind {
         ServiceKind.radarr ||
         ServiceKind.prowlarr ||
         ServiceKind.bazarr ||
-        ServiceKind.lidarr =>
+        ServiceKind.lidarr ||
+        ServiceKind.bindery =>
           ServiceRole.automation,
         ServiceKind.seerr || ServiceKind.ombi => ServiceRole.requests,
         ServiceKind.tautulli || ServiceKind.tracearr => ServiceRole.analytics,
