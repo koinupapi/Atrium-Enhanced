@@ -347,6 +347,7 @@ void main() {
 
       final activity = TracearrActivityTrend(
         period: 'week',
+        rangeEnd: DateTime(2026, 8, 11, 23),
         plays: [
           TracearrActivityBucket(
             date: DateTime(2026, 8, 10),
