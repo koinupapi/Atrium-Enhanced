@@ -22,6 +22,7 @@ class UpdateCheckState {
     this.checkedAt,
     this.latestNotes,
     this.latestDate,
+    this.newerBuild,
   });
 
   final UpdateStatus status;
@@ -30,10 +31,11 @@ class UpdateCheckState {
   final DateTime? checkedAt;
   final String? latestNotes;
   final String? latestDate;
+  final bool? newerBuild;
 
   /// True when the last known latest release is newer than the running app.
   bool get hasNewer =>
-      latestVersion != null && compareVersions(latestVersion!, appVersion) > 0;
+      newerBuild ?? (latestVersion != null && compareVersions(latestVersion!, appVersion) > 0);
 
   UpdateCheckState copyWith({UpdateStatus? status}) => UpdateCheckState(
         status: status ?? this.status,
@@ -42,5 +44,6 @@ class UpdateCheckState {
         checkedAt: checkedAt,
         latestNotes: latestNotes,
         latestDate: latestDate,
+        newerBuild: newerBuild,
       );
 }

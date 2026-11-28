@@ -31,6 +31,62 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.atrium/enhanced_updates").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "installedBuild" -> {
+                        @Suppress("DEPRECATION")
+                        val info = packageManager.getPackageInfo(packageName, 0)
+                        @Suppress("DEPRECATION")
+                        val version = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+                        result.success(version)
+                    }
+                    "cacheDirectory" -> result.success(java.io.File(cacheDir, "updates").apply { mkdirs() }.absolutePath)
+                    "sha256" -> {
+                        val directory = java.io.File(cacheDir, "updates").canonicalFile
+                        val file = java.io.File(requireNotNull(call.argument<String>("path"))).canonicalFile
+                        require(file.parentFile == directory && file.isFile)
+                        Thread {
+                            try {
+                                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                                file.inputStream().use { input ->
+                                    val buffer = ByteArray(65536)
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        digest.update(buffer, 0, count)
+                                    }
+                                }
+                                val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                                runOnUiThread { result.success(hash) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("HASH_ERROR", e.message, null) }
+                            }
+                        }.start()
+                    }
+                    "install" -> {
+                        val directory = java.io.File(cacheDir, "updates").canonicalFile
+                        val file = java.io.File(requireNotNull(call.argument<String>("path"))).canonicalFile
+                        require(file.parentFile == directory && file.extension == "apk" && file.isFile)
+                        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                            result.success(false)
+                        } else {
+                            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.updates", file)
+                            startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            })
+                            result.success(true)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                result.error("UPDATE_ERROR", e.message, null)
+            }
+        }
+
         pendingShareIntent = intent
 
         shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL).apply {
