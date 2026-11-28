@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:core_models/core_models.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../bindery/discovery_api.dart';
 import '../bindery/library_api.dart';
 import 'bindery_library_screen.dart';
+
+final _discoveryCover = FutureProvider.autoDispose.family<Uint8List?, (Instance, String)>((ref, args) async {
+  final api = await ref.watch(binderyLibraryApiProvider(args.$1).future);
+  return api.cover(args.$2);
+});
+
+class _ResultCover extends ConsumerWidget {
+  const _ResultCover(this.instance, this.result);
+  final Instance instance;
+  final BinderyDiscoveryResult result;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fallback = Icon(result.kind == BinderyCollection.author ? Icons.person_outline : Icons.menu_book_outlined);
+    final bytes = result.image.isEmpty ? null : ref.watch(_discoveryCover((instance, result.image))).value;
+    return SizedBox(width: 44, height: 60, child: bytes == null ? fallback :
+      Image.memory(bytes, fit: BoxFit.contain, errorBuilder: (_, __, ___) => fallback));
+  }
+}
 
 class BinderyDiscoveryScreen extends ConsumerStatefulWidget {
   const BinderyDiscoveryScreen({required this.instance, this.initialKind = BinderyCollection.author, this.onAdded, super.key});
@@ -84,7 +103,15 @@ class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen>
       if (_searched && !_busy && !_failed && _results.isEmpty) const Text('No results'),
       Expanded(child: ListView.builder(itemCount: _results.length, itemBuilder: (context, index) {
         final result = _results[index];
-        return ListTile(title: Text(result.title), subtitle: Text(result.foreignId),
+        final author = result.data['author'];
+        final subtitle = [
+          if (author is Map && author['authorName'] is String) author['authorName'],
+          if (result.data['authorName'] is String && result.kind == BinderyCollection.series) result.data['authorName'],
+          if (result.data['releaseDate'] is String) (result.data['releaseDate'] as String).split('T').first,
+          if (result.data['bookCount'] is int) "${result.data['bookCount']} books",
+          if (result.libraryId != null) 'In library',
+        ].join(' • ');
+        return ListTile(leading: _ResultCover(widget.instance, result), title: Text(result.title), subtitle: subtitle.isEmpty ? null : Text(subtitle),
           trailing: TextButton(onPressed: () async {
             try { await _select(result); } catch (_) {
               if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('Unable to open result.')));
