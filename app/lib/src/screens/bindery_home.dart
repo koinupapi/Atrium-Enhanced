@@ -38,7 +38,7 @@ class _BinderyHomeState extends State<BinderyHome> {
       ),
       (
         navigation: const NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Discover'),
-        body: BinderyDiscoveryScreen(key: ValueKey(_discoverGeneration), instance: widget.instance, initialKind: _discoverKind, onAdded: () => setState(() => _libraryRevision++)),
+        body: BinderyDiscoveryScreen(key: ValueKey(_discoverGeneration), instance: widget.instance, initialKind: _discoverKind, onDrawer: () => _scaffold.currentState?.openDrawer(), onAdded: () => setState(() => _libraryRevision++)),
       ),
     ];
     return PopScope<Object?>(

@@ -22,16 +22,17 @@ class _ResultCover extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final fallback = Icon(result.kind == BinderyCollection.author ? Icons.person_outline : Icons.menu_book_outlined);
     final bytes = result.image.isEmpty ? null : ref.watch(_discoveryCover((instance, result.image))).value;
-    return SizedBox(width: 44, height: 60, child: bytes == null ? fallback :
+    return SizedBox(width: 100, height: 150, child: bytes == null ? fallback :
       Image.memory(bytes, fit: BoxFit.contain, errorBuilder: (_, __, ___) => fallback));
   }
 }
 
 class BinderyDiscoveryScreen extends ConsumerStatefulWidget {
-  const BinderyDiscoveryScreen({required this.instance, this.initialKind = BinderyCollection.author, this.onAdded, super.key});
+  const BinderyDiscoveryScreen({required this.instance, this.initialKind = BinderyCollection.author, this.onAdded, this.onDrawer, super.key});
   final Instance instance;
   final BinderyCollection initialKind;
   final VoidCallback? onAdded;
+  final VoidCallback? onDrawer;
   @override
   ConsumerState<BinderyDiscoveryScreen> createState() => _BinderyDiscoveryScreenState();
 }
@@ -93,7 +94,7 @@ class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen>
   @override
   Widget build(BuildContext context) {
     ref.watch(binderyLibraryApiProvider(widget.instance));
-    return Scaffold(appBar: AppBar(title: SearchBar(
+    return Scaffold(appBar: AppBar(leading: IconButton(icon: const Icon(Icons.menu), tooltip: 'Open navigation menu', onPressed: widget.onDrawer), title: SearchBar(
       controller: _query, hintText: 'Search ${_kind.label.toLowerCase()}...',
       elevation: const WidgetStatePropertyAll<double>(0),
       backgroundColor: WidgetStatePropertyAll<Color>(Theme.of(context).colorScheme.surfaceContainerHigh),
@@ -114,6 +115,7 @@ class _BinderyDiscoveryScreenState extends ConsumerState<BinderyDiscoveryScreen>
           ++_generation;
           setState(() { _kind = values.first; _results = []; _busy = false; _searched = false; _failed = false; });
         })),
+      if (_query.text.trim().isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('Search metadata to add to your library.')),
       if (_busy) const LinearProgressIndicator(),
       if (_failed) TextButton(onPressed: _search, child: const Text('Search failed. Retry')),
       if (_searched && !_busy && !_failed && _results.isEmpty) const Text('No results'),

@@ -50,6 +50,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
   final _search = TextEditingController();
   Timer? _searchDebounce;
   void _searchChanged(String value) {
+    ++_generation;
     setState(() {});
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 600), () { if (mounted) _load(reset: true); });
@@ -80,6 +81,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
   }
   Future<void> _load({bool reset = false}) async {
     if (!reset && _busy) return;
+    if (reset) _searchDebounce?.cancel();
     final generation = ++_generation;
     setState(() {
       _busy = true;
@@ -158,7 +160,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
                   ],
                   _filter('Monitoring', _monitored, {'': 'All monitoring', 'true': 'Monitored', 'false': 'Unmonitored'}, (v) { _monitored = v; update(() {}); }),
                 ]),
-              ))))),
+              )))))),
             child: const Icon(Icons.tune)),
           const SizedBox(height: 12),
           FloatingActionButton.extended(heroTag: 'bindery_add', shape: const StadiumBorder(),
