@@ -3,6 +3,7 @@ import 'package:core_models/core_models.dart';
 import 'package:core_networking/core_networking.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:hive_ce/hive.dart';
 import '../cache/tracearr_artwork_cache.dart';
 import '../generated/api/raw_public_a_p_i_api.dart';
@@ -382,22 +383,35 @@ final tracearrHealthProvider =
   return repo.getHealth();
 });
 
+/// Resolve the device's IANA timezone for Tracearr's calendar-based queries.
+/// Null preserves the server's UTC default when platform detection fails.
+final tracearrDeviceTimezoneProvider = FutureProvider.autoDispose<String?>((ref) async {
+  try {
+    final timezone = await FlutterTimezone.getLocalTimezone();
+    return timezone.identifier;
+  } catch (_) {
+    return null;
+  }
+});
+
 /// Provider for 24h fleet dashboard statistics per (Instance, serverId?, timezone?).
 final tracearrTodayStatsProvider =
     FutureProvider.autoDispose.family<TracearrTodayStats, (Instance, String?, String?)>(
         (ref, arg) async {
   final repo = await ref.watch(tracearrRepositoryProvider(arg.$1).future);
-  return repo.getStatsToday(serverId: arg.$2, timezone: arg.$3);
+  final timezone = arg.$3 ?? await ref.watch(tracearrDeviceTimezoneProvider.future);
+  return repo.getStatsToday(serverId: arg.$2, timezone: timezone);
 });
 
 /// Provider for playback activity trends per (Instance, period?, serverId?, timezone?).
 final tracearrActivityProvider = FutureProvider.autoDispose.family<TracearrActivityTrend,
     (Instance, String?, String?, String?)>((ref, arg) async {
   final repo = await ref.watch(tracearrRepositoryProvider(arg.$1).future);
+  final timezone = arg.$4 ?? await ref.watch(tracearrDeviceTimezoneProvider.future);
   return repo.getActivity(
     period: arg.$2 ?? 'week',
     serverId: arg.$3,
-    timezone: arg.$4,
+    timezone: timezone,
   );
 });
 
