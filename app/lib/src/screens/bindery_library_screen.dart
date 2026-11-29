@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../bindery/library_api.dart';
+import '../bindery/management_api.dart';
 import 'bindery_foundation_screen.dart';
 
 final binderyLibraryApiProvider = FutureProvider.autoDispose.family<BinderyLibraryApi, Instance>((ref, instance) async {
@@ -268,16 +269,62 @@ final _detailProvider = FutureProvider.autoDispose.family<BinderyItem, (Instance
   return api.detail(args.$2, args.$3);
 });
 
-class BinderyDetailScreen extends ConsumerWidget {
+final _seriesMissingProvider = FutureProvider.autoDispose.family<int, (Instance, int)>((ref, args) async {
+  final api = await ref.watch(binderyLibraryApiProvider(args.$1).future);
+  return BinderyManagementApi(api.dio).missingSeriesCount(args.$2);
+});
+
+class BinderyDetailScreen extends ConsumerStatefulWidget {
   const BinderyDetailScreen({required this.instance, required this.item, super.key});
   final Instance instance;
   final BinderyItem item;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BinderyDetailScreen> createState() => _BinderyDetailScreenState();
+}
+
+class _BinderyDetailScreenState extends ConsumerState<BinderyDetailScreen> {
+  Instance get instance => widget.instance;
+  BinderyItem get item => widget.item;
+  bool _saving = false;
+  Future<void> _manage(Future<String> Function(BinderyManagementApi) action) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final api = await ref.read(binderyLibraryApiProvider(instance).future);
+      final message = await action(BinderyManagementApi(api.dio));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to confirm operation. Refresh before retrying.')));
+    } finally {
+      if (mounted) {
+        ref.invalidate(_detailProvider((instance, item.kind, item.id)));
+        if (item.kind == BinderyCollection.series) ref.invalidate(_seriesMissingProvider((instance, item.id)));
+        setState(() => _saving = false);
+      }
+    }
+  }
+  Future<void> _fill() async {
+    final format = await showModalBottomSheet<String>(context: context, showDragHandle: true, builder: (context) => SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Populate series', style: Theme.of(context).textTheme.titleLarge),
+      const Text('Adds missing catalogue books as wanted and may monitor existing books and start automatic downloads. Choose a format to continue.'),
+      for (final entry in {'ebook': 'Ebook', 'audiobook': 'Audiobook', 'both': 'Both'}.entries)
+        ListTile(title: Text(entry.value), onTap: () => Navigator.pop(context, entry.key)),
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+    ]))));
+    if (!mounted || format == null) return;
+    await _manage((api) async {
+      final result = await api.fillSeries(item.id, format);
+      return 'Queued: ${result.queued}; skipped by profile: ${result.skippedByProfile}; split parts skipped: ${result.skippedSplitParts}';
+    });
+  }
+  @override
+  Widget build(BuildContext context) {
     final provider = _detailProvider((instance, item.kind, item.id));
     final detail = ref.watch(provider);
     return Scaffold(appBar: AppBar(title: Text(item.title), actions: [
-      IconButton(tooltip: 'Refresh details', onPressed: () => ref.invalidate(provider), icon: const Icon(Icons.refresh)),
+      IconButton(tooltip: 'Refresh details', onPressed: _saving ? null : () { ref.invalidate(provider); if (item.kind == BinderyCollection.series) ref.invalidate(_seriesMissingProvider((instance, item.id))); }, icon: const Icon(Icons.refresh)),
     ]), body: detail.when(
       skipLoadingOnRefresh: false,
       data: (value) => ListView(padding: const EdgeInsets.all(16), children: [
@@ -294,7 +341,39 @@ class BinderyDetailScreen extends ConsumerWidget {
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Details', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        if (value.data['monitored'] is bool) Text(value.data['monitored'] == true ? 'Monitored' : 'Unmonitored'),
+        if (_saving) const LinearProgressIndicator(),
+        if (value.data['monitored'] is bool && value.kind != BinderyCollection.series)
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Monitored'),
+            subtitle: value.kind == BinderyCollection.book ? const Text('Enabling may start an automatic search') : null,
+            value: value.data['monitored'] == true,
+            onChanged: _saving ? null : (enabled) => _manage((api) async {
+              await api.setMonitored(value, enabled);
+              return 'Monitoring updated';
+            })),
+        if (value.kind == BinderyCollection.author) ...[
+          if (const ['all', 'none'].contains(value.field('monitorNewItems')))
+            DropdownButtonFormField<String>(
+              initialValue: value.field('monitorNewItems'),
+              decoration: const InputDecoration(labelText: 'New books'),
+              items: const [DropdownMenuItem(value: 'all', child: Text('Follow monitoring mode')), DropdownMenuItem(value: 'none', child: Text('Do not add new books'))],
+              onChanged: _saving ? null : (mode) { if (mode != null) _manage((api) async {
+                await api.setMonitorNewItems(value.id, mode);
+                return 'New-book preference updated';
+              }); }),
+          TextButton.icon(onPressed: _saving || value.data['syncInProgress'] == true ? null : () => _manage((api) async {
+            await api.refreshAuthor(value.id);
+            return 'Metadata refresh started. Refresh details later to see changes.';
+          }), icon: const Icon(Icons.refresh), label: const Text('Refresh author metadata')),
+        ],
+        if (value.kind == BinderyCollection.series) ...[
+          Text('${value.books.length} linked books'),
+          ref.watch(_seriesMissingProvider((instance, value.id))).when(
+            data: (count) => Text('$count missing catalogue books'),
+            loading: () => const Text('Checking missing books…'),
+            error: (_, __) => const Text('Missing catalogue count unavailable'),
+          ),
+          TextButton.icon(onPressed: _saving ? null : _fill, icon: const Icon(Icons.playlist_add), label: const Text('Populate series')),
+        ],
         if (value.field('releaseDate').isNotEmpty) Text('Released: ${value.field('releaseDate').split('T').first}'),
         if (value.field('language').isNotEmpty) Text('Language: ${value.field('language')}'),
         if (value.field('narrator').isNotEmpty) Text('Narrator: ${value.field('narrator')}'),
