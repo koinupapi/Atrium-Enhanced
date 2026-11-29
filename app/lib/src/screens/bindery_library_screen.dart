@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:core_models/core_models.dart';
@@ -35,8 +36,11 @@ class _Cover extends ConsumerWidget {
 }
 
 class BinderyLibraryScreen extends ConsumerStatefulWidget {
-  const BinderyLibraryScreen({required this.instance, super.key});
+  const BinderyLibraryScreen({required this.instance, this.onAdd, this.onDrawer, this.revision = 0, super.key});
   final Instance instance;
+  final ValueChanged<BinderyCollection>? onAdd;
+  final VoidCallback? onDrawer;
+  final int revision;
   @override
   ConsumerState<BinderyLibraryScreen> createState() => _BinderyLibraryScreenState();
 }
@@ -44,9 +48,17 @@ class BinderyLibraryScreen extends ConsumerStatefulWidget {
 class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
   BinderyCollection _kind = BinderyCollection.author;
   final _search = TextEditingController();
+  Timer? _searchDebounce;
+  void _searchChanged(String value) {
+    ++_generation;
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 600), () { if (mounted) _load(reset: true); });
+  }
   String _status = '', _media = '', _monitored = '';
   int _generation = 0;
   int _offset = 0;
+  int? _total;
   String _appliedSearch = '';
   bool _grid = false;
   bool _busy = true, _more = false, _failed = false;
@@ -57,17 +69,24 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
     Future.microtask(() { if (mounted) _load(reset: true); });
   }
   @override
+  void didUpdateWidget(covariant BinderyLibraryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) Future.microtask(() { if (mounted) _load(reset: true); });
+  }
+  @override
   void dispose() {
+    _searchDebounce?.cancel();
     _search.dispose();
     super.dispose();
   }
   Future<void> _load({bool reset = false}) async {
     if (!reset && _busy) return;
+    if (reset) _searchDebounce?.cancel();
     final generation = ++_generation;
     setState(() {
       _busy = true;
       _failed = false;
-      if (reset) { _items = []; _offset = 0; _more = false; }
+      if (reset) { _items = []; _offset = 0; _more = false; _total = null; }
     });
     final kind = _kind;
     final offset = _offset;
@@ -82,6 +101,7 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
         final ids = _items.map((item) => item.id).toSet();
         _items.addAll(page.items.where((item) => ids.add(item.id)));
         _offset = page.nextOffset;
+        _total = page.total;
         _more = page.hasMore;
         _busy = false;
       });
@@ -91,56 +111,98 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
     }
   }
   Widget _filter(String label, String value, Map<String, String> choices, ValueChanged<String> change) =>
-    DropdownButton<String>(value: value, hint: Text(label),
-      items: choices.entries.map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value))).toList(),
-      onChanged: (next) { if (next != null) { setState(() => change(next)); _load(reset: true); } });
+    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final entry in choices.entries)
+          ChoiceChip(label: Text(entry.value), selected: value == entry.key,
+            onSelected: (selected) { if (selected) { setState(() => change(entry.key)); _load(reset: true); } }),
+      ]),
+      const SizedBox(height: 20),
+    ]);
+  Future<void> _showFilters() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useRootNavigator: true,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, update) {
+            return SafeArea(
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_kind == BinderyCollection.book) ...[
+                        _filter('Availability', _status, {'': 'All statuses', 'imported': 'In library', 'wanted': 'Wanted', 'skipped': 'Skipped'}, (v) { _status = v; update(() {}); }),
+                        _filter('Format', _media, {'': 'All formats', 'ebook': 'Ebook', 'audiobook': 'Audiobook'}, (v) { _media = v; update(() {}); }),
+                      ],
+                      _filter('Monitoring', _monitored, {'': 'All monitoring', 'true': 'Monitored', 'false': 'Unmonitored'}, (v) { _monitored = v; update(() {}); }),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Keep the authenticated client alive while the library route is visible.
     ref.watch(binderyLibraryApiProvider(widget.instance));
-    return Column(children: [
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
-          Expanded(child: Text('Library', style: Theme.of(context).textTheme.titleLarge)),
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(icon: const Icon(Icons.menu), tooltip: 'Open navigation menu', onPressed: widget.onDrawer),
+        title: _kind == BinderyCollection.series ? const Text('Series') : SearchBar(
+          controller: _search, hintText: 'Search ${_kind.label.toLowerCase()}',
+          textInputAction: TextInputAction.search,
+          elevation: const WidgetStatePropertyAll<double>(0),
+          backgroundColor: WidgetStatePropertyAll<Color>(theme.colorScheme.surfaceContainerHigh),
+          onChanged: _searchChanged,
+          onSubmitted: (_) { _searchDebounce?.cancel(); _load(reset: true); },
+          trailing: [
+            if (_search.text.isNotEmpty) IconButton(tooltip: 'Clear search', icon: const Icon(Icons.close), onPressed: () { _searchDebounce?.cancel(); _search.clear(); _load(reset: true); }),
+          ],
+        ),
+        actions: [
           IconButton(tooltip: _grid ? 'Switch to list view' : 'Switch to grid view', icon: Icon(_grid ? Icons.view_list : Icons.grid_view), onPressed: () => setState(() => _grid = !_grid)),
           IconButton(tooltip: 'Server status', icon: const Icon(Icons.info_outline), onPressed: () => showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (_) => SizedBox(height: 220, child: BinderyFoundationScreen(instance: widget.instance)))),
-          IconButton(tooltip: 'Refresh library', onPressed: () => _load(reset: true), icon: const Icon(Icons.refresh)),
-        ])),
+        ],
+      ),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (_kind != BinderyCollection.series) FloatingActionButton.small(heroTag: 'bindery_filters', tooltip: 'Filters',
+            backgroundColor: theme.colorScheme.secondaryContainer,
+            foregroundColor: theme.colorScheme.onSecondaryContainer,
+            onPressed: _showFilters,
+            child: const Icon(Icons.tune)),
+          const SizedBox(height: 12),
+          FloatingActionButton.extended(heroTag: 'bindery_add', shape: const StadiumBorder(),
+            backgroundColor: theme.colorScheme.primaryContainer, foregroundColor: theme.colorScheme.onPrimaryContainer,
+            onPressed: () => widget.onAdd?.call(_kind), icon: const Icon(Icons.add),
+            label: Text(_kind == BinderyCollection.author ? 'Add Author' : _kind == BinderyCollection.book ? 'Add Book' : 'Add Series')),
+        ],
+      ),
+      body: Column(children: [
         Padding(padding: const EdgeInsets.all(8), child: SegmentedButton<BinderyCollection>(
           segments: BinderyCollection.values.map((kind) => ButtonSegment(value: kind, label: Text(kind.label))).toList(),
+          showSelectedIcon: false, expandedInsets: EdgeInsets.zero,
           selected: {_kind}, onSelectionChanged: (values) {
+            _searchDebounce?.cancel();
             setState(() { _kind = values.first; _search.clear(); _status = ''; _media = ''; _monitored = ''; });
             _load(reset: true);
           })),
-        if (_kind != BinderyCollection.series) ...[
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: SearchBar(
-            controller: _search, textInputAction: TextInputAction.search,
-            hintText: 'Search ${_kind.label.toLowerCase()}',
-            elevation: const WidgetStatePropertyAll<double>(0),
-            onSubmitted: (_) => _load(reset: true),
-            trailing: [
-              IconButton(
-                tooltip: 'Search',
-                icon: const Icon(Icons.search),
-                onPressed: () => _load(reset: true),
-              ),
-              IconButton(
-                tooltip: 'Clear search',
-                icon: const Icon(Icons.clear),
-                onPressed: () {
-                  _search.clear();
-                  _load(reset: true);
-                },
-              ),
-            ],
-          )),
-          Wrap(spacing: 12, children: [
-            if (_kind == BinderyCollection.book) ...[
-              _filter('Availability', _status, {'': 'All statuses', 'imported': 'In library', 'wanted': 'Wanted', 'skipped': 'Skipped'}, (v) => _status = v),
-              _filter('Format', _media, {'': 'All formats', 'ebook': 'Ebook', 'audiobook': 'Audiobook'}, (v) => _media = v),
-            ],
-            _filter('Monitoring', _monitored, {'': 'All monitoring', 'true': 'Monitored', 'false': 'Unmonitored'}, (v) => _monitored = v),
-          ]),
-        ],
+        if (_total != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Align(alignment: Alignment.centerLeft,
+          child: Text('$_total ${_kind.label.toLowerCase()}${_appliedSearch.isNotEmpty || _status.isNotEmpty || _media.isNotEmpty || _monitored.isNotEmpty ? ' matching' : ''}'))),
         Expanded(child: RefreshIndicator(onRefresh: () => _load(reset: true), child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -157,9 +219,11 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
               if (!_busy && !_failed && _items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: EmptyView(icon: Icons.menu_book_outlined, title: 'No results', message: 'Try adjusting your search or filters.')),
               if (!_busy && !_failed && _more) Center(child: TextButton(onPressed: _load, child: const Text('Load more'))),
             ])),
+            const SliverToBoxAdapter(child: SizedBox(height: 132)),
           ],
         ))),
-      ]);
+      ]),
+    );
   }
 }
 
@@ -172,11 +236,11 @@ class _GridItem extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-        builder: (_) => _DetailScreen(instance: instance, item: item))),
+        builder: (_) => BinderyDetailScreen(instance: instance, item: item))),
       child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
         Expanded(child: Center(child: _Cover(instance, item, width: 112))),
-        Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
-        if (item.subtitle.isNotEmpty) Text(item.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+        SizedBox(height: 44 * MediaQuery.textScalerOf(context).scale(1), child: Center(child: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center))),
+        SizedBox(height: 36 * MediaQuery.textScalerOf(context).scale(1), child: Center(child: Text(item.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center))),
       ])),
     ),
   );
@@ -195,7 +259,7 @@ class _ItemTile extends StatelessWidget {
     title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis), subtitle: Text(item.subtitle),
     trailing: const Icon(Icons.chevron_right),
     onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-      builder: (_) => _DetailScreen(instance: instance, item: item))),
+      builder: (_) => BinderyDetailScreen(instance: instance, item: item))),
   ));
 }
 
@@ -204,8 +268,8 @@ final _detailProvider = FutureProvider.autoDispose.family<BinderyItem, (Instance
   return api.detail(args.$2, args.$3);
 });
 
-class _DetailScreen extends ConsumerWidget {
-  const _DetailScreen({required this.instance, required this.item});
+class BinderyDetailScreen extends ConsumerWidget {
+  const BinderyDetailScreen({required this.instance, required this.item, super.key});
   final Instance instance;
   final BinderyItem item;
   @override
