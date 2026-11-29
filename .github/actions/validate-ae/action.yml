@@ -24,7 +24,7 @@ runs:
       working-directory: app
       run: |
         dart analyze lib
-        flutter test test/add_instance_flow_test.dart test/instance_serialization_test.dart test/bindery_brand_icon_test.dart test/bindery_library_api_test.dart test/bindery_library_screen_test.dart test/bindery_discovery_api_test.dart
+        flutter test test/add_instance_flow_test.dart test/instance_serialization_test.dart test/bindery_brand_icon_test.dart test/bindery_library_api_test.dart test/bindery_library_screen_test.dart test/bindery_discovery_api_test.dart test/bindery_management_api_test.dart
     - if: inputs.suite == 'all' || inputs.suite == 'bindery'
       shell: bash
       working-directory: packages/core_models
