@@ -96,7 +96,9 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
     final status = _status, media = _media, monitored = _monitored;
     try {
       final api = await ref.read(binderyLibraryApiProvider(widget.instance).future);
-      final page = await api.list(kind, offset: offset, search: search, status: status, mediaType: media, monitored: monitored);
+      final page = kind == BinderyCollection.book && status == 'missing'
+        ? await BinderyManagementApi(api.dio).wanted(offset: offset, search: search)
+        : await api.list(kind, offset: offset, search: search, status: status, mediaType: media, monitored: monitored);
       if (!mounted || generation != _generation) return;
       setState(() {
         final ids = _items.map((item) => item.id).toSet();
@@ -139,10 +141,10 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (_kind == BinderyCollection.book) ...[
-                        _filter('Availability', _status, {'': 'All statuses', 'imported': 'In library', 'wanted': 'Wanted', 'skipped': 'Skipped'}, (v) { _status = v; update(() {}); }),
-                        _filter('Format', _media, {'': 'All formats', 'ebook': 'Ebook', 'audiobook': 'Audiobook'}, (v) { _media = v; update(() {}); }),
+                        _filter('Availability', _status, {'': 'All statuses', 'imported': 'In library', 'wanted': 'Wanted', 'missing': 'Wanted / missing', 'skipped': 'Skipped'}, (v) { _status = v; if (v == 'missing') { _media = ''; _monitored = ''; } update(() {}); }),
+                        if (_status != 'missing') _filter('Format', _media, {'': 'All formats', 'ebook': 'Ebook', 'audiobook': 'Audiobook'}, (v) { _media = v; update(() {}); }),
                       ],
-                      _filter('Monitoring', _monitored, {'': 'All monitoring', 'true': 'Monitored', 'false': 'Unmonitored'}, (v) { _monitored = v; update(() {}); }),
+                      if (_status != 'missing') _filter('Monitoring', _monitored, {'': 'All monitoring', 'true': 'Monitored', 'false': 'Unmonitored'}, (v) { _monitored = v; update(() {}); }),
                     ],
                   ),
                 ),
@@ -210,10 +212,10 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
             if (_grid)
               SliverPadding(padding: const EdgeInsets.all(12), sliver: SliverGrid(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 160, childAspectRatio: 0.52, mainAxisSpacing: 8, crossAxisSpacing: 8),
-                delegate: SliverChildBuilderDelegate((context, index) => _GridItem(instance: widget.instance, item: _items[index]), childCount: _items.length),
+                delegate: SliverChildBuilderDelegate((context, index) => _GridItem(instance: widget.instance, item: _items[index], onReturn: () { if (mounted) _load(reset: true); }), childCount: _items.length),
               ))
             else
-              SliverList(delegate: SliverChildBuilderDelegate((context, index) => _ItemTile(instance: widget.instance, item: _items[index]), childCount: _items.length)),
+              SliverList(delegate: SliverChildBuilderDelegate((context, index) => _ItemTile(instance: widget.instance, item: _items[index], onReturn: () { if (mounted) _load(reset: true); }), childCount: _items.length)),
             SliverToBoxAdapter(child: Column(children: [
               if (_busy) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
               if (_failed) Center(child: TextButton(onPressed: () => _load(reset: _items.isEmpty), child: const Text('Unable to load library. Retry'))),
@@ -229,15 +231,16 @@ class _BinderyLibraryScreenState extends ConsumerState<BinderyLibraryScreen> {
 }
 
 class _GridItem extends StatelessWidget {
-  const _GridItem({required this.instance, required this.item});
+  const _GridItem({required this.instance, required this.item, this.onReturn});
+  final VoidCallback? onReturn;
   final Instance instance;
   final BinderyItem item;
   @override
   Widget build(BuildContext context) => Card(
     clipBehavior: Clip.antiAlias,
     child: InkWell(
-      onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-        builder: (_) => BinderyDetailScreen(instance: instance, item: item))),
+      onTap: () async { await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+        builder: (_) => BinderyDetailScreen(instance: instance, item: item))); onReturn?.call(); },
       child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
         Expanded(child: Center(child: _Cover(instance, item, width: 112))),
         SizedBox(height: 44 * MediaQuery.textScalerOf(context).scale(1), child: Center(child: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center))),
@@ -248,7 +251,8 @@ class _GridItem extends StatelessWidget {
 }
 
 class _ItemTile extends StatelessWidget {
-  const _ItemTile({required this.instance, required this.item});
+  const _ItemTile({required this.instance, required this.item, this.onReturn});
+  final VoidCallback? onReturn;
   final Instance instance;
   final BinderyItem item;
   @override
@@ -259,8 +263,8 @@ class _ItemTile extends StatelessWidget {
     leading: _Cover(instance, item),
     title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis), subtitle: Text(item.subtitle),
     trailing: const Icon(Icons.chevron_right),
-    onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-      builder: (_) => BinderyDetailScreen(instance: instance, item: item))),
+    onTap: () async { await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+      builder: (_) => BinderyDetailScreen(instance: instance, item: item))); onReturn?.call(); },
   ));
 }
 
@@ -392,7 +396,7 @@ class _BinderyDetailScreenState extends ConsumerState<BinderyDetailScreen> {
         if (value.kind != BinderyCollection.book) ...[
           Text('Books', style: Theme.of(context).textTheme.titleLarge),
           if (value.books.isEmpty) const Text('No linked books'),
-          for (final book in value.books) _ItemTile(instance: instance, item: book),
+          for (final book in value.books) _ItemTile(instance: instance, item: book, onReturn: () { if (mounted) ref.invalidate(provider); }),
         ],
       ]),
       loading: () => const Center(child: CircularProgressIndicator()),
