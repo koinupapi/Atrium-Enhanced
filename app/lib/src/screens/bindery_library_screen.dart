@@ -310,13 +310,41 @@ class _BinderyDetailScreenState extends ConsumerState<BinderyDetailScreen> {
     }
   }
   Future<void> _fill() async {
-    final format = await showModalBottomSheet<String>(context: context, showDragHandle: true, builder: (context) => SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Populate series', style: Theme.of(context).textTheme.titleLarge),
-      const Text('Adds missing catalogue books as wanted and may monitor existing books and start automatic downloads. Choose a format to continue.'),
-      for (final entry in {'ebook': 'Ebook', 'audiobook': 'Audiobook', 'both': 'Both'}.entries)
-        ListTile(title: Text(entry.value), onTap: () => Navigator.pop(context, entry.key)),
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-    ]))));
+    String selectedFormat = 'ebook';
+    final format = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => SafeArea(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Populate series', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                const Text('Adds missing catalogue books as wanted and may monitor existing books and start automatic downloads.'),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedFormat,
+                  decoration: const InputDecoration(labelText: 'Format'),
+                  items: const [
+                    DropdownMenuItem(value: 'ebook', child: Text('Ebook')),
+                    DropdownMenuItem(value: 'audiobook', child: Text('Audiobook')),
+                    DropdownMenuItem(value: 'both', child: Text('Both')),
+                  ],
+                  onChanged: (value) { if (value != null) update(() => selectedFormat = value); },
+                ),
+                const SizedBox(height: 16),
+                FilledButton(onPressed: () => Navigator.pop(context, selectedFormat), child: const Text('Populate series')),
+                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
     if (!mounted || format == null) return;
     await _manage((api) async {
       final result = await api.fillSeries(item.id, format);
@@ -355,6 +383,7 @@ class _BinderyDetailScreenState extends ConsumerState<BinderyDetailScreen> {
               return 'Monitoring updated';
             })),
         if (value.kind == BinderyCollection.author) ...[
+          if (value.data['syncInProgress'] == true) const Text('Metadata synchronization in progress'),
           if (const ['all', 'none'].contains(value.field('monitorNewItems')))
             DropdownButtonFormField<String>(
               initialValue: value.field('monitorNewItems'),
